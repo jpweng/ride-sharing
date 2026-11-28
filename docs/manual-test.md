@@ -149,8 +149,10 @@ Still signed out in browser A. Searching is public: everything here must work wi
   one that leaves last.
 - [ ] **2.15** Turn it back to "Leave at". **Expect:** the time is now again, and the search runs
   again.
-- [ ] **2.16** Choose tomorrow at 07:00. **Expect:** one new search, about half a second after the
-  last change. Pickups are within four hours of 07:00.
+- [ ] **2.16** Choose tomorrow at 07:00. **Expect:** the results make way for "Searching…" the
+  moment the date changes, with no "Tickets on SBB" link or "Request a seat" button of the search
+  before left on the page; then one new search, about half a second after the last change. Pickups
+  are within four hours of 07:00, and every "Tickets on SBB" link opens SBB for tomorrow.
 - [ ] **2.17** Choose a time earlier today. **Expect:** the time goes back to now, and the search is
   for now.
 - [ ] **2.17b** Open the date's calendar. **Expect:** the days before today can't be chosen. Type

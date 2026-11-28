@@ -1371,15 +1371,7 @@ async function findRide() {
   if (!payload) return;
   const { origin, destination } = payload;
 
-  const search = ++searchNumber;
-  hideStatus("ride-status");
-  hideStatus("ride-ask-status");
-  document.getElementById("ride-results").hidden = false;
-  document.getElementById("ride-matches").innerHTML = `<div class="empty-state">${esc(t("ride.searching"))}</div>`;
-  document.getElementById("ride-combined").innerHTML = "";
-  document.getElementById("ride-transit").innerHTML = "";
-  resultsLayer.clearLayers();
-  lastResults = null;
+  const search = resultsSearching();
 
   // The drives come first: finding them waits for nothing. Public transport
   // alone and the rides for part of the way (combined.js) wait for the
@@ -1413,6 +1405,24 @@ async function findRide() {
 
 // Searches start by themselves (passenger.js): only the latest one's answer is shown.
 let searchNumber = 0;
+
+// The results while a search runs: "Searching…", and nothing of the search
+// before. That is also the page from the moment the form changes, before
+// the new search starts (passenger.js: searchSoon): what was found is for
+// another trip or another day, and so are its links and buttons (a ticket
+// on SBB for that day, a seat on that day's drive). An answer still on its
+// way is for that search too: it isn't shown. Returns the new search's number.
+function resultsSearching() {
+  hideStatus("ride-status");
+  hideStatus("ride-ask-status");
+  document.getElementById("ride-results").hidden = false;
+  document.getElementById("ride-matches").innerHTML = `<div class="empty-state">${esc(t("ride.searching"))}</div>`;
+  document.getElementById("ride-combined").innerHTML = "";
+  document.getElementById("ride-transit").innerHTML = "";
+  resultsLayer.clearLayers();
+  lastResults = null;
+  return ++searchNumber;
+}
 
 // A ride request's time in words: when the passenger wants to leave, or
 // "arrive by ..." when it is when they want to be there (time_kind).
