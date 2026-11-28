@@ -17,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx==0.28.1",
+    "playwright==1.65.2",
     "pytest==9.0.3",
 ]
 
@@ -25,3 +26,6 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
+markers = [
+    "browser: runs the site in a headless browser (backend/tests/browser, docs/browser-tests.md)",
+]

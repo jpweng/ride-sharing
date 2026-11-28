@@ -80,6 +80,9 @@ Run the tests:
 uv run pytest
 ```
 
+Some of them run the site in a headless browser ([Browser tests](docs/browser-tests.md)). They are
+skipped until the browser is there: `uv run playwright install chromium`, once.
+
 Add a dependency with `uv add <pkg>` (or `uv add --dev <pkg>` for dev-only tools); this updates
 `pyproject.toml` and `uv.lock`, both of which are committed.
 
@@ -116,6 +119,8 @@ Add a dependency with `uv add <pkg>` (or `uv add --dev <pkg>` for dev-only tools
 - [Routing](docs/routing.md): our own OSRM server and its monthly data
 - [Manual test procedure](docs/manual-test.md): every feature tested by hand, step by step, with
   two accounts
+- [Browser tests](docs/browser-tests.md): the tests that run the site in a headless browser, how
+  they are kept from reaching other sites, and how to write one
 - [Notifications by email](docs/email-notifications.md): what is emailed and when, quiet hours,
   turning them off
 - [Ratings and reports](docs/ratings-and-reports.md): stars after a ride, what is shown,

@@ -14,7 +14,9 @@ Rules for anyone changing this repository, people and Claude alike. The app itse
   personal data.
 - **English** for all code, comments, docs, commit messages and pull requests, whatever language
   the conversation is in.
-- Run `uv run pytest` before pushing. New behaviour comes with tests.
+- Run `uv run pytest` before pushing. New behaviour comes with tests. What a page does (what
+  shows, in which order, on a click or a key) is tested in a browser:
+  [docs/browser-tests.md](docs/browser-tests.md).
 - Every UI text goes into all four languages (`frontend/i18n/{en,de,fr,it}/<prefix>.json`), with
   formal address ("Sie", "vous", "Lei"). `backend/tests/test_i18n.py` enforces it.
 - Never run `terraform apply` or AWS commands that change anything without the owner's explicit

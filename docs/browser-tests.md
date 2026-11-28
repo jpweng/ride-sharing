@@ -1,0 +1,89 @@
+# Browser tests
+
+Most of the test suite calls the server's code directly. The tests in
+[backend/tests/browser/](../backend/tests/browser/) run the site in a real browser instead, a
+headless Chromium driven by [Playwright](https://playwright.dev/python/): they open the page,
+type, click, press keys, and check what the page then shows. They are for what only happens in a
+browser: what shows and when, the keyboard, a link that must not be there while a search is
+running.
+
+The other tests of the pages (`test_passenger_page.py`, `test_asked_time.py`...) read the files:
+they notice a line that went missing, not a page that does the wrong thing. A fix for something a
+page did wrong comes with a browser test that fails without it.
+
+## Running them
+
+```bash
+uv run playwright install chromium   # once, and again after Playwright's version changes
+uv run pytest                        # everything
+uv run pytest backend/tests/browser  # these only
+uv run pytest -m "not browser"       # everything else
+```
+
+Without the browser they are **skipped** on a developer's machine, and they **fail** in CI (the
+`CI` variable), where a skipped test would pass unnoticed. Both workflows that run the suite
+([ci.yml](../.github/workflows/ci.yml) on a pull request, [deploy.yml](../.github/workflows/deploy.yml)
+before a deployment) install the browser first: the headless build of the version the pinned
+`playwright` package asks for, with its system libraries. A new version of the package (Dependabot)
+brings its own browser.
+
+## What a test runs against
+
+[conftest.py](../backend/tests/browser/conftest.py) gives a test:
+
+- **`server`**: the site itself (`uvicorn main:app`) on a free port, once for the whole run, on an
+  empty database of its own, without demo drives. The road and timetable services are given an
+  address nothing answers at: like the rest of the suite, these tests depend on no service
+  outside.
+- **`context`** and **`page`**: a visitor who has never been here, on a phone's screen (390 px),
+  in Switzerland's time zone, without the service worker (it would answer requests in the test's
+  place). A test fails on any error the page's scripts throw, whatever else it checks.
+- **No other site is reached.** A request to one is refused and listed in `context.refused`. Two
+  exceptions, answered here: the map library the page loads from unpkg.com comes from a copy in
+  [vendor/](../backend/tests/browser/vendor/) (a test checks it is the version `index.html` asks
+  for), and a ticket link opens an empty page in place of sbb.ch, so a test can read which
+  address it opened.
+
+## The answers of a search
+
+A test of the passenger page usually decides what a search finds, and when the answer arrives.
+`Search` in [browser_helpers.py](../backend/tests/browser/browser_helpers.py) answers the three
+requests of a search (`/api/match`, `/api/match/transit`, `/api/match/combined`) in the server's
+place, from functions of what was asked:
+
+```python
+search = Search(page, transit=lambda asked: transit_option(asked["requested_time"][:10]))
+open_ride_page(page)
+set_trip(page, SCUOL, MUSTAIR, when=f"{day(10)}T10:00")
+
+search.hold()                 # from now on a search waits, as with a slow server
+page.fill("#ride-date", day(11))
+assert ticket_days(page) == []
+search.release()              # its answers arrive
+```
+
+The same file has answers shaped like the API's (`drive`, `ride_then_transit`, `transit_option`)
+and `day(n)`, a date `n` days from today: a search is never for a day that has passed.
+`test_browser_site.py` answers nothing in the server's place: a search there goes to the server
+and back.
+
+## Writing one
+
+- A new file `backend/tests/browser/test_browser_<topic>.py`; the folder gives it the `browser`
+  marker.
+- Act as a visitor does (`page.fill`, `page.click`, `page.keyboard.press`) for what the test is
+  about; `set_trip()` and the page's own functions (`page.evaluate`) are for getting there.
+- Wait for what the page shows (`page.wait_for_selector`, `search.wait_until_held(page)`), not
+  for a length of time, except to let a moment pass in which nothing must happen.
+- Check that the test fails without the change it is for.
+- A place search is answered by the test too (`test_browser_place_fields.py`): the fields ask
+  photon.komoot.io and geo.admin.ch, which a test never reaches.
+
+## What is covered
+
+| File | What a visitor does | Issue |
+| --- | --- | --- |
+| `test_browser_site.py` | opens the pages; a search goes to the server and back | |
+| `test_browser_date_change.py` | changes the date while results show: nothing of the search before can be used, a late answer isn't shown | #91 |
+| `test_browser_asked_time.py` | reads the cards: a trip that leaves before the time asked for says so, and counts the walk to the car | #70 |
+| `test_browser_place_fields.py` | chooses From and To by keyboard: the highlighted place is named to a screen reader, Enter chooses it | #69 |
