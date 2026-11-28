@@ -66,15 +66,29 @@ document.getElementById("ride-swap").addEventListener("click", () => {
 // an hour), unless the passenger chose a time that is still ahead.
 // ---------------------------------------------------------------------
 let rideSearchTimer = null;
+// The results have made way for a search that hasn't started yet.
+let rideSearchOwed = false;
 
 // "Arrive by" without a time chosen: an hour from now (nobody arrives by now).
 const ARRIVE_BY_DEFAULT_MS = 60 * 60 * 1000;
 
+// Both ends are set, and the page is the one shown.
+function canSearch() {
+  return RIDE_ROLES.every((role) => points[role]) && document.getElementById("page-ride").classList.contains("active");
+}
+
+// The search starts after `delayMs`, but what the page shows of the search
+// before goes at once (app.js: resultsSearching): from now on the form says
+// something else, and a ticket link still there would open SBB for the day
+// that was in the form before.
 function searchSoon(delayMs = 50) {
   clearTimeout(rideSearchTimer);
+  if (!canSearch()) return;
+  resultsSearching();
+  rideSearchOwed = true;
   rideSearchTimer = setTimeout(() => {
-    const ready = RIDE_ROLES.every((role) => points[role]);
-    if (!ready || !document.getElementById("page-ride").classList.contains("active")) return;
+    if (!canSearch()) return; // the page was left meanwhile: it searches when it shows again (below)
+    rideSearchOwed = false;
     if (!rideTimeChosen || !(new Date(getDateTime("ride")) > new Date())) {
       rideTimeChosen = false;
       const arriving = document.getElementById("ride-time-kind").value === "arrive";
@@ -172,6 +186,7 @@ function restoreTrip() {
 function clearTrip() {
   forgetTrip();
   clearTimeout(rideSearchTimer);
+  rideSearchOwed = false;
   RIDE_ROLES.forEach((role) => {
     clearPoint(role);
     document.getElementById(`name-${role}`).value = "";
@@ -186,12 +201,14 @@ function clearTrip() {
 }
 
 // Hooking into app.js's page: the remembered trip comes back when the search
-// page shows empty.
+// page shows empty, and a search that was about to start when the page was
+// left starts now.
 {
   const showRidePage = PAGES.ride.onShow;
   PAGES.ride.onShow = (...args) => {
     showRidePage(...args);
     restoreTrip();
+    if (rideSearchOwed) searchSoon();
   };
   // app.js may have shown the page before this script ran.
   if (document.getElementById("page-ride").classList.contains("active")) restoreTrip();

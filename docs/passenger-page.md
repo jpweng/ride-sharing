@@ -41,6 +41,14 @@ is in the bar from the start), where it can be changed. Next to it, "Leave at" c
 A search opened from a ride request keeps the request's time and what it stands for. Only the
 latest search's answer is shown.
 
+**The results go the moment the form changes**, not when the new search starts (a moment later:
+changing the hour, then the minutes, is one search). From then on the page says "Searching…"
+(`resultsSearching` in `app.js`): what was found is for another trip or another day, and so are
+its links and buttons. A "Tickets on SBB" link left there would open SBB for the day that was in
+the form before, and "Request a seat" would ask for that day's drive. An answer of the search
+before that arrives after the change isn't shown either. If the page is left before the new
+search starts, it starts when the page shows again.
+
 The date's calendar offers no day that has passed, here and in the driver's form (`noPastDates` in
 `app.js`): the field's earliest date is today, and a date typed before today becomes today when
 the field is left. A time earlier today is still a time that has passed: the search goes back to
