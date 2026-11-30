@@ -5,8 +5,11 @@ trips do with it. Offline: the routing server's table is faked.
 """
 from datetime import date, timedelta
 
+import database as db
 import matching
 import road_gaps
+import search
+from routes import match as match_routes
 
 DAY = (date.today() + timedelta(days=2)).isoformat()
 
@@ -121,3 +124,64 @@ def test_no_more_is_asked_than_the_first_ones_need(monkeypatch):
     kept = road_gaps.near_by_road(items, ends)
     assert len(roads.calls) == 3
     assert [i["id"] for i in kept] == [i for i in range(3 * road_gaps.PLACES_PER_CALL) if i % 3]
+
+
+# --- A search's drives for the whole trip ----------------------------------------
+# Two roads due north, 7.6 km apart, and a passenger from between them to
+# between them: 3.8 km from each, as the crow flies.
+VALLEY, OTHER_SIDE = 7.0, 7.1
+FROM, TO = (46.05, 7.05), (46.85, 7.05)
+
+
+def _drive(lon, at, name):
+    return db.create_drive(
+        driver_name=name, origin_name="South", origin_lat=A[0], origin_lon=lon,
+        destination_name="North", destination_lat=B[0], destination_lon=lon,
+        departure_time=f"{DAY}T{at}", seats_available=3, route_geometry=[[lon, A[0]], [lon, B[0]]],
+        route_distance_m=100_000, route_duration_s=6000, route_source="osrm",
+    )
+
+
+def _a_mountain_between(monkeypatch):
+    """From the road on the other side, the passenger's destination is 39 km
+    of road away; from the valley's, 12 km. Their start is 5 km from both."""
+    return Roads(monkeypatch, lambda lat, lon: 5.0 if lat < 46.4 else 39.0 if lon > 7.05 else 12.0)
+
+
+def test_a_search_leaves_out_the_drives_far_by_road(isolated_db, monkeypatch):
+    # The three closest to the time asked for are on the other side; 22 more in the valley.
+    other_side = {_drive(OTHER_SIDE, at, "Other side") for at in ("07:55", "08:00", "08:05")}
+    valley = [_drive(VALLEY, f"{8 + i // 6:02d}:{i % 6 * 10:02d}", "Valley") for i in range(22)]
+    roads = _a_mountain_between(monkeypatch)
+    found = search.matches_for_search(FROM, TO, f"{DAY}T08:00")
+    # The 20 best of the valley's, those further down the list in the place of the ones left out.
+    assert [m["id"] for m in found] == valley[:20]
+    assert all(len(m["route_geometry"]) == 2 and "_route" not in m for m in found)
+    # Each of these drives has a route of its own: 16 of them a call, for each end
+    # of the trip, and no further down the list than the 20 need.
+    assert [(len(sources) // 6, target) for sources, target in roads.calls] == [(16, FROM), (16, TO), (9, FROM), (9, TO)]
+
+    # Without the routing server, the straight line is all there is: they stay.
+    monkeypatch.setattr(matching, "osrm_table", lambda sources, target: None)
+    assert other_side <= {m["id"] for m in search.matches_for_search(FROM, TO, f"{DAY}T08:00")}
+
+
+def test_a_ride_request_keeps_the_straight_line(isolated_db, monkeypatch):
+    drive_id = _drive(OTHER_SIDE, "08:00", "Other side")
+    roads = _a_mountain_between(monkeypatch)
+    assert [m["id"] for m in search.upcoming_matches(FROM, TO, f"{DAY}T08:00")] == [drive_id]
+    assert roads.calls == []
+
+
+def test_the_search_answers_without_the_drives_far_by_road(isolated_db, fake_transit, monkeypatch):
+    _drive(OTHER_SIDE, "08:00", "Other side")
+    valley = _drive(VALLEY, "08:10", "Valley")
+    _a_mountain_between(monkeypatch)
+    answer = match_routes.match_ride(match_routes.MatchRequest(
+        origin={"name": "From", "lat": FROM[0], "lon": FROM[1]}, destination={"name": "To", "lat": TO[0], "lon": TO[1]},
+        requested_time=f"{DAY}T08:00",
+    ))
+    [match] = answer["driver_matches"]
+    assert match["id"] == valley and "_route" not in match
+    # Nor is the drive left out proposed as a ride with public transport.
+    assert answer["combined_matches"] == []

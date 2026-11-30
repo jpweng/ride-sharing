@@ -26,6 +26,11 @@ A drive that passes near both ends is a plain match, not one of these.
   trip is a match, however short.)
 - **It goes the passenger's way:** when they get out they are closer to their destination than
   when they got in, by at least half of the km ridden (`MIN_CLOSER_SHARE`).
+- **The car is near their own end of the trip by road too:** where it picks them up (a ride
+  first) or drops them (a ride last) is within the search's 10 km of their start or destination as
+  the crow flies, and at most 20 km of road from it. From the motorway near Saxon, Verbier is 8 km
+  away and 39 km of road: no place to end a trip to Verbier
+  ([Search limits](search-limits.md#near-by-road-too)).
 - **A stop within 3 km** of the point where they change, and **a connection that fits the car's
   time**: it leaves the stop at least 10 minutes after the car arrives and within the hour, or
   arrives 10 minutes to an hour before the car leaves (`TRANSFER_MIN`, `MAX_WAIT_MIN`), counted in
@@ -98,7 +103,9 @@ walk between the two is part of the trip:
    one), where the passenger gets in and out, and when: plain geometry on the stored routes, no
    routing call. "Closest in time" is about when the passenger is at the car's end of the trip,
    with the whole trip counted as public transport at a minute a km: to arrive by 11:00 after
-   200 km, a ride first leaves around 07:40, not around 11:00.
+   200 km, a ride first leaves around 07:40, not around 11:00. Of those, the ones whose car is
+   near the passenger's own end by road too: a call or two to our routing server, before anything
+   is asked of the timetable ([Search limits](search-limits.md#near-by-road-too)).
 3. The stop and the connection, from the timetable service: 4 lookups at a time, 5 seconds in
    all. A search never waits longer, and without the timetable service there are simply no
    combined trips. Which lookups depends on where the car is in the trip:

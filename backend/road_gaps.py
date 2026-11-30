@@ -43,7 +43,8 @@ BACK_KM = (0.0, 2.0, 4.0, 6.0, 8.0, 10.0)
 
 # One call asks about this many places: 96 points, and OSRM's table takes 100.
 PLACES_PER_CALL = 16
-MAX_CALLS = 4
+# And a search asks this many times at most.
+MAX_CALLS = 6
 
 
 def max_road_km(radius_km: float) -> float:

@@ -15,6 +15,35 @@ is proposed for the rest of the way, is decided by the app:
 - **Never further than the trip is worth:** as in every search, the way to the pickup and the
   way from the drop-off together must be shorter than the trip itself (`matching.match_drive`),
   so a 30 km detour is only proposed for a long trip.
+- **Near by road too:** those 10 km (or 30) are a straight line, which says little across a
+  mountain or a lake. A drive is left out when the road between its route and the passenger's
+  start, or their destination, is more than twice as long: 20 km for the 10 km, 60 km for the 30
+  ([below](#near-by-road-too)).
+
+## Near by road too
+
+A Sion → Lausanne drive passes 8 km from Verbier, as the crow flies: on the motorway near Saxon,
+39 km of road below it. Dropping a passenger there is no way to Verbier, so the drive is left out
+of a search for it, as a drive for the whole trip and as a
+[ride with public transport](combined-trips.md) ([backend/road_gaps.py](../backend/road_gaps.py)).
+
+- **Twice the straight line's limit** (`ROAD_FACTOR`): the road from the car's route to the
+  passenger's place is at most 20 km where the search looks 10 km around, 60 km where it looks 30.
+  In flat country 10 km as the crow flies are 13 to 15 km of road, so nothing changes there.
+- **Measured from where a car can leave its route.** The closest point of a motorway is seldom
+  that: 5 km from Burgdorf, the closest point of the A1 is 27 km of road from it, by the next exit,
+  and 2 km before, 7 km. The shortest road from the closest point and from the points 2, 4, 6, 8
+  and 10 km before it on the route counts (`BACK_KM`). The pickup and the drop-off the search
+  gives stay where the route is closest.
+- **Within 1 km nothing is asked** (`NEAR_KM`): the car is there.
+- **Asked of our routing server**, one OSRM `table` call for 16 places ([Routing](routing.md)),
+  outside the search's own turn: demo drives on the same trip pass at the same place, asked about
+  once, and a search asks only as far down its list as its 20 drives need, 6 calls at most. The
+  drives past those are left out.
+- **What isn't known stays.** Without the routing server, or for a place it knows no road to, the
+  straight line is all there is to go by: no drive is left out for it, and a search never fails.
+- **A search only.** A ride request keeps the straight line (`search.upcoming_matches`), and so
+  does a booking (`bookings.MAX_GAP_KM`).
 
 ## Leave at, or arrive by
 
