@@ -31,7 +31,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ github.event_name == 'pull_request'
+        include: >-
+          ${{ github.event_name == 'pull_request'
           && fromJSON('[{"algorithm": "mld", "profile": "car"}, {"algorithm": "ch", "profile": "car"}, {"algorithm": "mld", "profile": "foot"}]')
           || fromJSON('[{"algorithm": "mld", "profile": "car"}]') }}
     env:
