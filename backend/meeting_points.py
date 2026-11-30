@@ -17,10 +17,15 @@ transit_legs.add_to()). For each match:
            transport, combined.py).
 
 Where the numbers come from:
-  - car: one OSRM `table` call for all the matches' drop-offs (matching.py,
-    same timeouts and circuit breaker as routes). Without OSRM it is an
-    estimate from the straight-line gap (CAR_DETOUR_FACTOR, matching's
-    fallback speed); then "source" is "estimate".
+  - car: OSRM's `table` for the matches' drop-offs (road_gaps.shortest_roads,
+    same timeouts and circuit breaker as routes), 16 different drop-offs a
+    call. The drop-off is where the route passes closest to the destination,
+    which on a motorway is seldom where the car can leave it: the road counts
+    from there or from up to 10 km before on the route, whichever is
+    shortest, and never from before the pickup (as road_gaps.py measures
+    whether a drive is near). Without OSRM it is an estimate from the
+    straight-line gap (CAR_DETOUR_FACTOR, matching's fallback speed); then
+    "source" is "estimate".
   - on foot: an ESTIMATE, not a walking route: a distance at walking pace
     (matching.MINUTES_PER_GAP_KM, the pace that ranks matches). The distance
     is OSRM's road distance when we have it (never below the straight line),
@@ -49,6 +54,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime, timedelta
 
 import matching
+import road_gaps
 import transit
 
 logger = logging.getLogger("uvicorn.error")
@@ -140,19 +146,39 @@ def _names(points: list[dict]) -> dict:
     return names
 
 
-def _car(dropoffs: list[dict], destination: tuple[float, float]) -> list[dict]:
-    """[{km, min, source}] per drop-off: OSRM's, else an estimate."""
-    table = None
-    if dropoffs:
+def _ridden(matches: list[dict]) -> list[tuple]:
+    """For each match, where its car is when it drops the passenger, as
+    road_gaps.shortest_roads takes it: (its route, the drop-off, how far
+    along the route the pickup is). The route is the match's own copy of it
+    ("route_geometry"), None without one; matches on the same trip share one."""
+    routes, places = {}, []
+    for m in matches:
+        geometry = m.get("route_geometry")
+        if not geometry or len(geometry) < 2:
+            places.append((None, m["dropoff"], 0.0))
+            continue
+        same = (len(geometry), tuple(geometry[0]), tuple(geometry[-1]))
+        if same not in routes:
+            routes[same] = matching.prepare_route(geometry, m)
+        route = routes[same]
+        pickup = matching.nearest_on_route(route, (m["pickup"]["lat"], m["pickup"]["lon"]))
+        places.append((route, m["dropoff"], pickup["route_km"] if pickup else 0.0))
+    return places
+
+
+def _car(matches: list[dict], destination: tuple[float, float]) -> list[dict]:
+    """[{km, min, source}] per match's drop-off: OSRM's, else an estimate."""
+    roads = None
+    if matches:
         try:
-            table = matching.osrm_table([(d["lat"], d["lon"]) for d in dropoffs], destination)
+            roads = road_gaps.shortest_roads(_ridden(matches), destination)
         except Exception:
             logger.warning("OSRM table lookup failed", exc_info=True)
     out = []
-    for i, d in enumerate(dropoffs):
+    for i, d in enumerate(m["dropoff"] for m in matches):
         straight = matching.haversine_km(d["lat"], d["lon"], *destination)
-        if table and table[i]:
-            out.append({"km": table[i][0] / 1000.0, "min": table[i][1] / 60.0, "source": "osrm", "straight_km": straight})
+        if roads and roads[i]:
+            out.append({"km": roads[i][0], "min": roads[i][1], "source": "osrm", "straight_km": straight})
         else:
             km = straight * CAR_DETOUR_FACTOR
             out.append({"km": km, "min": km / matching.FALLBACK_SPEED_KMH * 60.0, "source": "estimate", "straight_km": straight})
@@ -208,7 +234,7 @@ def add_to(matches: list[dict], origin, destination) -> None:
 
     far = [m for m in matches if m["dropoff"]["gap_km"] > NEAR_KM]
     try:
-        cars = _car([m["dropoff"] for m in far], dest)
+        cars = _car(far, dest)
         for m, car in zip(far, cars):
             walk_km = car["km"] if car["source"] == "osrm" else car["straight_km"] * WALK_DETOUR_FACTOR
             walk_km = max(walk_km, car["straight_km"])

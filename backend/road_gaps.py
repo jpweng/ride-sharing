@@ -23,6 +23,10 @@ needs (`enough`). What isn't known stays: without the routing server, or for
 a place it has no road to, the straight line is all there is to go by and no
 drive is left out for it. A search has MAX_CALLS calls: the places of the
 drives past those are left out, not known to be near.
+
+The same measure says how far by car a drop-off is from the passenger's
+destination, on a drive's card (shortest_roads, for meeting_points.py):
+from the points of the route the passenger rides, not before their pickup.
 """
 import logging
 
@@ -62,32 +66,80 @@ def _point_at(route: list, km: float) -> tuple[float, float]:
     return (route[-1][0], route[-1][1])
 
 
-def _measured_from(route: list, point: dict) -> list[tuple[float, float]]:
+def _measured_from(route: list | None, point: dict, from_km: float = 0.0) -> list[tuple[float, float]]:
     """The points of `route` the road is measured from, for the place where
-    it passes closest (`point`: {lat, lon}): one per BACK_KM."""
-    at = matching.nearest_on_route(route, (point["lat"], point["lon"]))
+    it passes closest (`point`: {lat, lon}): one per BACK_KM, none of them
+    before `from_km` along it. Without a route, the point alone."""
+    here = (point["lat"], point["lon"])
+    if not route:
+        return [here]
+    at = matching.nearest_on_route(route, here)
     km = at["route_km"] if at else 0.0
-    return [(point["lat"], point["lon"])] + [_point_at(route, max(0.0, km - back)) for back in BACK_KM[1:]]
+    # Not further back than `from_km`: the last one is from there.
+    before = []
+    for back in BACK_KM[1:]:
+        before.append(max(from_km, km - back))
+        if before[-1] <= from_km:
+            break
+    return [here] + [_point_at(route, at_km) for at_km in before if at_km < km]
+
+
+def _roads(places: list[tuple], own: tuple[float, float]) -> list[tuple[float, float] | None] | None:
+    """One call: for each of `places` ((route, point, from_km)), the
+    shortest road to `own` from the points it is measured from, as (km,
+    minutes), or None for a place the routing server has no road from. None
+    when it doesn't answer."""
+    measured = [_measured_from(route, point, from_km) for route, point, from_km in places]
+    try:
+        table = matching.osrm_table([source for sources in measured for source in sources], own)
+    except Exception:
+        logger.warning("road gaps: OSRM table lookup failed", exc_info=True)
+        table = None
+    if table is None:
+        return None
+    roads, first = [], 0
+    for sources in measured:
+        rows = [row for row in table[first:first + len(sources)] if row]
+        first += len(sources)
+        shortest = min(rows, key=lambda row: row[0], default=None)
+        roads.append((shortest[0] / 1000.0, shortest[1] / 60.0) if shortest else None)
+    return roads
 
 
 def _near(places: list[tuple], own: tuple[float, float]) -> list[bool] | None:
     """One call: for each of `places` ((route, point, max km by road)),
     whether the road from there to `own` is short enough. None when the
     routing server doesn't answer."""
-    sources = [source for route, point, _ in places for source in _measured_from(route, point)]
-    try:
-        table = matching.osrm_table(sources, own)
-    except Exception:
-        logger.warning("road gaps: OSRM table lookup failed", exc_info=True)
-        table = None
-    if table is None:
+    roads = _roads([(route, point, 0.0) for route, point, _ in places], own)
+    if roads is None:
         return None
-    per_place = len(BACK_KM)
-    answers = []
-    for i, (_, _, max_km) in enumerate(places):
-        km = [row[0] / 1000.0 for row in table[i * per_place:(i + 1) * per_place] if row]
-        answers.append(not km or min(km) <= max_km)  # no road known: it stays
-    return answers
+    # No road known: it stays.
+    return [road is None or road[0] <= max_km for road, (_, _, max_km) in zip(roads, places)]
+
+
+def shortest_roads(places: list[tuple], own: tuple[float, float]) -> list[tuple[float, float] | None] | None:
+    """
+    How far by car `own` (lat, lon) is from each of `places`, as (km,
+    minutes), or None for a place without a road to it; None when the
+    routing server doesn't answer. A place is (route, point, from_km): the
+    car is at `point` ({lat, lon}) on `route` (matching.prepare_route, or
+    None: the point alone is measured from) and may leave it before, as the
+    module says, but not before `from_km` along it. The same place is asked
+    about once, PLACES_PER_CALL places a call.
+    """
+    asked, keys = {}, []
+    for route, point, from_km in places:
+        key = (id(route), round(point["lat"], 4), round(point["lon"], 4), round(from_km, 1))
+        asked.setdefault(key, (route, point, from_km))
+        keys.append(key)
+    distinct, roads = list(asked), {}
+    for first in range(0, len(distinct), PLACES_PER_CALL):
+        some = distinct[first:first + PLACES_PER_CALL]
+        answers = _roads([asked[key] for key in some], own)
+        if answers is None:
+            return None
+        roads.update(zip(some, answers))
+    return [roads[key] for key in keys]
 
 
 def near_by_road(items: list, ends, enough: int | None = None) -> list:

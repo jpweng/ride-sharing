@@ -57,6 +57,40 @@ def test_onward_times_from_osrm_table(monkeypatch):
     assert m["pickup"]["walk_min"] == 16  # 1.0 km straight line * 1.3 at 12 min/km
 
 
+def test_by_car_from_where_the_car_can_leave_its_route(monkeypatch):
+    # A drive due north; its route passes closest to the destination, 4.6 km east of
+    # it, at 46.95. From there the next exit is far: 27.6 km of road. From 2 km
+    # before, 7.4 km and 9 minutes.
+    def table(sources, target):
+        calls.append(sources)
+        return [(27_600.0, 1380.0) if lat > 46.94 else (7_400.0, 540.0) if lat > 46.92 else (9_000.0, 660.0)
+                for lat, _ in sources]
+
+    calls = []
+    monkeypatch.setattr(matching, "osrm_table", table)
+    geometry = [[7.38, 46.30], [7.38, 47.20]]
+    matches = [
+        {**_match(dropoff_gap=4.6, dropoff=(46.95, 7.38)), "route_geometry": geometry,
+         "pickup": {"lat": 46.31, "lon": 7.38, "gap_km": 0.1, "time": f"2030-01-01T07:{minute:02d}"}}
+        for minute in (0, 30)
+    ]
+    meeting_points.add_to(matches, START, DEST)
+    for m in matches:
+        onward = m["dropoff"]["onward"]
+        assert (onward["car_km"], onward["car_min"], onward["source"]) == (7.4, 9, "osrm")
+        # The walk is the same road: no 27.6 km round by the next exit.
+        assert (onward["walk_km"], onward["walk_min"]) == (7.4, 89)
+    # Two drives on the same trip drop the passenger at the same place: asked about once,
+    # from the drop-off and from 2, 4, 6, 8 and 10 km before it.
+    assert [len(sources) for sources in calls] == [6]
+
+    # Picked up 1 km before the drop-off, the passenger can't get out before that.
+    calls.clear()
+    short = {**matches[0], "pickup": {"lat": 46.941, "lon": 7.38, "gap_km": 0.1, "time": "2030-01-01T07:00"}}
+    meeting_points.add_to([short], START, DEST)
+    assert short["dropoff"]["onward"]["car_km"] == 27.6 and [len(sources) for sources in calls] == [2]
+
+
 def test_osrm_down_falls_back_to_estimates(monkeypatch):
     monkeypatch.setattr(matching, "osrm_table", lambda sources, target: None)
     m = _match()

@@ -158,8 +158,10 @@ def test_a_search_leaves_out_the_drives_far_by_road(isolated_db, monkeypatch):
     assert [m["id"] for m in found] == valley[:20]
     assert all(len(m["route_geometry"]) == 2 and "_route" not in m for m in found)
     # Each of these drives has a route of its own: 16 of them a call, for each end
-    # of the trip, and no further down the list than the 20 need.
-    assert [(len(sources) // 6, target) for sources, target in roads.calls] == [(16, FROM), (16, TO), (9, FROM), (9, TO)]
+    # of the trip, and no further down the list than the 20 need. The pickup is 5.6 km
+    # up the route: measured from there, from 2 and 4 km before, and from its start.
+    assert [(len(sources), target) for sources, target in roads.calls] == [
+        (16 * 4, FROM), (16 * 6, TO), (9 * 4, FROM), (9 * 6, TO)]
 
     # Without the routing server, the straight line is all there is: they stay.
     monkeypatch.setattr(matching, "osrm_table", lambda sources, target: None)
@@ -185,3 +187,40 @@ def test_the_search_answers_without_the_drives_far_by_road(isolated_db, fake_tra
     assert match["id"] == valley and "_route" not in match
     # Nor is the drive left out proposed as a ride with public transport.
     assert answer["combined_matches"] == []
+
+
+# --- How far by car a drop-off is from the destination (a drive's card) -----------
+def test_the_shortest_road_from_where_the_car_can_leave_its_route(monkeypatch):
+    # 27 km from the closest point, by the next exit; 7 km and 9 minutes from 2 km before.
+    Roads(monkeypatch, lambda lat, lon: 27.0 if lat > 46.49 else 7.0 if lat > 46.47 else 9.0)
+    point = {"lat": 46.5, "lon": 7.0}
+    assert road_gaps.shortest_roads([(ROUTE, point, 0.0)], OWN) == [(7.0, 7.0)]
+
+
+def test_the_car_does_not_leave_its_route_before_the_pickup(monkeypatch):
+    roads = Roads(monkeypatch, lambda lat, lon: 27.0 if lat > 46.49 else 7.0)
+    point = {"lat": 46.5, "lon": 7.0}
+    # Picked up 3 km before the drop-off: measured from the drop-off, 2 km before, and the pickup.
+    pickup_km = matching.nearest_on_route(ROUTE, (46.5, 7.0))["route_km"] - 3.0
+    assert road_gaps.shortest_roads([(ROUTE, point, pickup_km)], OWN) == [(7.0, 7.0)]
+    [(sources, _)] = roads.calls
+    assert [round(lat, 3) for lat, _ in sources] == [46.5, 46.482, 46.473]
+    # Picked up 1 km before it: the next exit is the passenger's only way.
+    assert road_gaps.shortest_roads([(ROUTE, point, pickup_km + 2.0)], OWN) == [(27.0, 27.0)]
+
+
+def test_shortest_roads_asks_about_a_place_once_and_16_a_call(monkeypatch):
+    roads = Roads(monkeypatch, lambda lat, lon: 12.0)
+    places = [(ROUTE, {"lat": 46.2 + (i % 20) / 100.0, "lon": 7.0}, 0.0) for i in range(60)]
+    assert road_gaps.shortest_roads(places, OWN) == [(12.0, 12.0)] * 60
+    assert [len(sources) // len(road_gaps.BACK_KM) for sources, _ in roads.calls] == [16, 4]
+
+
+def test_shortest_roads_without_a_route_a_road_or_an_answer(monkeypatch):
+    roads = Roads(monkeypatch, lambda lat, lon: 12.0 if lat < 46.6 else "none")
+    places = [(None, {"lat": 46.5, "lon": 7.0}, 0.0), (ROUTE, {"lat": 46.8, "lon": 7.0}, 0.0)]
+    # No route: from the point alone. No road from any of a place's points: None for it.
+    assert road_gaps.shortest_roads(places, OWN) == [(12.0, 12.0), None]
+    assert len(roads.calls[0][0]) == 1 + len(road_gaps.BACK_KM)
+    Roads(monkeypatch, lambda lat, lon: None)
+    assert road_gaps.shortest_roads(places, OWN) is None
