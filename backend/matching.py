@@ -282,6 +282,11 @@ def prepare_route(route_geometry: list | None, drive: dict) -> list[tuple[float,
     return route
 
 
+def route_geometry(route: list[tuple[float, float, float]]) -> list[list[float]]:
+    """A route from prepare_route as a drive's route_geometry: [[lon, lat], ...]."""
+    return [[lon, lat] for lat, lon, _ in route]
+
+
 def nearest_on_route(
     route: list[tuple[float, float, float]],
     point: tuple[float, float],
@@ -413,7 +418,7 @@ def match_drive(
         **drive,
         # Simplified: a fraction of the size of the stored route, still
         # plenty for drawing it on the map.
-        "route_geometry": [[lon, lat] for lat, lon, _ in route],
+        "route_geometry": route_geometry(route),
         "pickup": {
             "lat": round(pickup["lat"], 6),
             "lon": round(pickup["lon"], 6),
@@ -440,12 +445,13 @@ def find_matches(
     pickup_radius_km: float = DEFAULT_PICKUP_RADIUS_KM,
     dropoff_radius_km: float = DEFAULT_DROPOFF_RADIUS_KM,
     time_tolerance_min: float = DEFAULT_TIME_TOLERANCE_MIN,
-    max_results: int = MAX_RESULTS,
+    max_results: int | None = MAX_RESULTS,
     time_kind: str = "depart",
     routes: dict | None = None,
 ) -> list[dict]:
     """
-    The drives that serve this passenger (see match_drive), best first.
+    The drives that serve this passenger (see match_drive), best first:
+    `max_results` of them, or all of them for None.
     Drives need their route_geometry; one without it is taken as a straight
     line. Or `routes`: drive id -> its route from prepare_route, for all of
     them (search.prepared_routes).
