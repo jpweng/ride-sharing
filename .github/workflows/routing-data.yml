@@ -4,7 +4,8 @@ name: Routing data
 # native arm64 runner, measures it, and on main pushes it to ECR and
 # redeploys, so the server picks it up. Monthly, for fresh OpenStreetMap
 # data, and when routing/ changes. Pull requests build and measure both
-# algorithms (MLD and CH) without pushing anything.
+# algorithms (MLD and CH), and routes on foot (PROFILE=foot, which the site
+# doesn't serve), without pushing anything.
 
 on:
   schedule:
@@ -30,10 +31,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        algorithm: ${{ github.event_name == 'pull_request' && fromJSON('["mld", "ch"]') || fromJSON('["mld"]') }}
+        include: >-
+          ${{ github.event_name == 'pull_request'
+          && fromJSON('[{"algorithm": "mld", "profile": "car"}, {"algorithm": "ch", "profile": "car"}, {"algorithm": "mld", "profile": "foot"}]')
+          || fromJSON('[{"algorithm": "mld", "profile": "car"}]') }}
     env:
       IMAGE_NAME: ${{ vars.ECR_ROUTING_REPOSITORY_URL || 'ride-sharing-routing' }}
       ALGORITHM: ${{ matrix.algorithm }}
+      PROFILE: ${{ matrix.profile }}
     steps:
       - uses: actions/checkout@v7
 
@@ -65,8 +70,9 @@ jobs:
       - uses: aws-actions/amazon-ecr-login@v2
         if: github.event_name != 'pull_request'
 
+      # Only the car's: the deploy runs the newest image there.
       - name: Push to ECR
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && matrix.profile == 'car'
         run: docker push "${{ steps.build.outputs.image }}"
 
   # The deploy workflow runs the newest routing image in ECR.
