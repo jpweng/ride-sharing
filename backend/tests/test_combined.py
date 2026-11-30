@@ -568,7 +568,8 @@ def test_the_page_shows_them():
     assert "renderConnections(" not in script and "last-mile" not in script  # no second list of the connections
     assert 't("price.perSeat", { price: fmtChf(m.price_chf) })' in script
     assert "connectionLength(leg.connection)" in script and "connectionLines(leg.connection)" in script
-    assert "fareText(leg.fare)" in script and "ticketsLink(leg.connection)" in script
+    # A leg's ticket: its price, or that it is still loading (app.js: fareHtml), and the link to it.
+    assert '<span class="leg-fare">${fareHtml(leg)}</span> ${ticketsLink(leg.connection)}' in script
     # A card says when the trip is quicker than public transport alone, never that it is longer.
     assert 't("combined.vsFaster"' in script and "vsSlower" not in script and "vsSame" not in script
     # A ride between two public transport legs: three steps, a fare and a connection for each leg.

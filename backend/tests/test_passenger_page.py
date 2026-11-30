@@ -197,7 +197,7 @@ def test_rides_for_part_of_the_way_need_no_sentence_above_them():
 
 def test_public_transport_is_one_line_of_plain_rows():
     app = (FRONTEND / "app.js").read_text()
-    option = app[app.index("function renderTransitOption(transit) {"):app.index("function renderFare(fare) {")]
+    option = app[app.index("function renderTransitOption(transit) {"):app.index("function renderFare(priced) {")]
     assert "<details" in option and 't("transit.summary"' in option
     # The line gives the first connection's two times: the one to take (transit.py puts it first).
     assert "departure: fmtClock(first.departure), arrival: fmtClock(first.arrival)," in option

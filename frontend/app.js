@@ -1486,6 +1486,8 @@ async function findRide() {
       if (search !== searchNumber) return;
       data[key] = value;
       renderResults(key);
+      // For what loads after a part of the results (fares.js: the ticket prices still asked for).
+      window.dispatchEvent(new CustomEvent("results:arrived", { detail: { key } }));
     };
     transitAlone.then(fillIn("transit_option"));
     later("/api/match/combined", { ...payload, exclude_ids: data.driver_matches.map((m) => m.id) }, "combined_matches", [])
@@ -1995,14 +1997,26 @@ function renderTransitOption(transit) {
   container.innerHTML = `<details class="transit-box alt"${open ? " open" : ""}>
     <summary>${TRANSIT_ICON}<span class="pt-title">${esc(t("ride.transitTitle"))}</span><span class="pt-summary">${esc(summary)}</span></summary>
     <div class="pt-stations">${esc(transit.from_station)} → ${esc(transit.to_station)}</div>
-    ${renderFare(transit.fare)}${renderConnections(transit.connections)}
+    ${renderFare(transit)}${renderConnections(transit.connections)}
   </details>`;
 }
 
 // The train ticket's price, 2nd class (see fares.py): from the SBB price
 // service when the server has a key, else estimated from the distance.
-function renderFare(fare) {
-  return `<div class="pt-fare">${esc(fareText(fare))}</div>`;
+function renderFare(priced) {
+  return `<div class="pt-fare">${fareHtml(priced)}</div>`;
+}
+
+// The price of what a search priced ({fare, fare_pending}: public transport
+// for the whole trip, a public transport leg of a combined trip), as HTML.
+// While the server is still asking for it ("fare_pending", fares.py), that
+// it is loading, and not the figure there is meanwhile: fares.js loads the
+// price and shows it.
+const FARE_SPINNER = '<span class="fare-spinner" aria-hidden="true"></span>';
+
+function fareHtml(priced) {
+  if (priced.fare_pending) return `<span class="fare-loading">${FARE_SPINNER}${esc(t("price.loading"))}</span>`;
+  return esc(fareText(priced.fare));
 }
 
 // What a ticket costs, or where to find that: there is no price for a

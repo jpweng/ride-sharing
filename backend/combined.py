@@ -476,13 +476,17 @@ def _stop(candidate: dict, end_station: dict) -> dict | None:
     return stop
 
 
+# What a trip says of a public transport leg.
+LEG_KEYS = ("from_station", "to_station", "connection", "fare", "fare_pending")
+
+
 def _leg(candidate: dict, stop: dict, end_station: dict, connections: list[dict]) -> dict | None:
     """The public transport part of a candidate: {from_station, to_station,
-    stop, connection, fare, starts, arrives}, with the one of `connections`
-    (between `stop` and `end_station`, the stop of the passenger's own end)
-    that fits the car's time; None when none does. Its fare never waits for
-    the price service: a price that isn't known yet is asked for, for the
-    next search (fares.py), and this one has the distance tariff."""
+    stop, connection, fare, fare_pending, starts, arrives}, with the one of
+    `connections` (between `stop` and `end_station`, the stop of the
+    passenger's own end) that fits the car's time; None when none does. Its
+    fare never waits for the price service: a price that isn't known yet is
+    asked for and marked as pending (fares.priced), for the page to load it."""
     shape, part = candidate["shape"], candidate["part"]
     change, max_wait = timedelta(minutes=TRANSFER_MIN), timedelta(minutes=MAX_WAIT_MIN)
     if shape == RIDE_FIRST:
@@ -503,7 +507,7 @@ def _leg(candidate: dict, stop: dict, end_station: dict, connections: list[dict]
         starts, arrives = _naive(best["departure"]), part["dropoff"]["time"]
     return {
         "from_station": stations[0]["name"], "to_station": stations[1]["name"], "stop": stop,
-        "connection": best, "fare": fares.fare_for_connection(stations[0], stations[1], best, best["departure"], wait_s=0),
+        "connection": best, **fares.priced(stations[0], stations[1], best, wait_s=0),
         "starts": starts, "arrives": arrives,
     }
 
@@ -688,7 +692,7 @@ def _as_match(candidate: dict, leg: dict, off_min: float, own_end: bool = True) 
         "dropoff": dropoff,
         "ride_km": round(part["ride_km"], 1),
         "time_diff_min": round(off_min),
-        "transit": {k: leg[k] for k in ("from_station", "to_station", "connection", "fare")},
+        "transit": {k: leg[k] for k in LEG_KEYS},
         # Where the passenger changes: the end of their ride that isn't their own.
         "change": {"name": leg["stop"]["name"], "lat": leg["stop"]["lat"], "lon": leg["stop"]["lon"]},
         "starts": _iso(starts),
@@ -708,8 +712,8 @@ def _as_between(candidate: dict, before: dict, after: dict, off_min: float) -> d
     return {
         **trip,
         "shape": TRANSIT_BOTH,
-        "transit_before": {k: before[k] for k in ("from_station", "to_station", "connection", "fare")},
-        "transit_after": {k: after[k] for k in ("from_station", "to_station", "connection", "fare")},
+        "transit_before": {k: before[k] for k in LEG_KEYS},
+        "transit_after": {k: after[k] for k in LEG_KEYS},
         "change_before": {k: before["stop"][k] for k in ("name", "lat", "lon")},
         "change_after": {k: after["stop"][k] for k in ("name", "lat", "lon")},
         "starts": _iso(before["starts"]),
@@ -812,6 +816,9 @@ def _find(origin, destination, requested_time, time_kind, exclude_ids, transit_o
             # And what its ticket costs, to compare the two prices.
             if alone_option().get("fare"):
                 trip["transit_alone_fare"] = alone_option()["fare"]
+            # Still being asked for: the page loads it, as the option's own (fares.priced).
+            if alone_option().get("fare_pending"):
+                trip["transit_alone_pending"] = alone_option()["fare_pending"]
         return trip
 
     def best(trips: list[dict]) -> list[dict]:

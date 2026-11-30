@@ -8,6 +8,7 @@ import json
 import threading
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -139,3 +140,20 @@ def test_demo_drives_get_their_road_route_once_routing_is_back(isolated_db, fake
     assert {d["route_source"] for d in drives} == {"osrm"}
     # And then they stay.
     assert demo_drives.refresh(WED_NOON) == (0, 0)
+
+
+def test_the_privacy_notice_says_routes_are_calculated_on_our_own_server():
+    # Production asks its own OSRM (deploy/compose.yaml): no outside routing
+    # service receives a drive's or a search's points, and the notice says so
+    # in each language.
+    root = Path(__file__).resolve().parents[2]
+    assert "OSRM_URL: http://osrm:5000" in (root / "deploy" / "compose.yaml").read_text()
+    privacy = " ".join((root / "frontend" / "privacy.html").read_text().split())
+    assert matching.PUBLIC_OSRM_HOST not in privacy
+    for sentence in (
+        "Routes are calculated on our own server, not by an outside service.",
+        "Strecken werden auf unserem eigenen Server berechnet, nicht von einem externen Dienst.",
+        "Les itinéraires sont calculés sur notre propre serveur, et non par un service externe.",
+        "I percorsi sono calcolati sul nostro server, non da un servizio esterno.",
+    ):
+        assert privacy.count(sentence) == 1, sentence
