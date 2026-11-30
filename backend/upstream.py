@@ -27,6 +27,9 @@ is not recorded; a check counts any error, since its question is a good one.
 
 A service that keeps failing gets one line every LOG_EVERY_S at most; the
 next line says how many were left out (more=...).
+
+Each round of checks ends with a line of its own, "upstream_checks_done",
+whatever it found: see run_round().
 """
 import asyncio
 import logging
@@ -304,6 +307,18 @@ def run_checks(round_number: int = 0, checks: list[Check] | None = None) -> list
     return down
 
 
+def run_round(round_number: int) -> None:
+    """One round of the checks, then a line that says it was run:
+
+        upstream_checks_done round=12 failed=0
+
+    Without these lines for a while, an alarm tells that the checks have
+    stopped (infra/upstream_alarms.tf): the failures of the services only
+    the checks ask would go unseen."""
+    down = run_checks(round_number)
+    logger.info("upstream_checks_done round=%d failed=%d", round_number, len(down))
+
+
 async def loop() -> None:
     """Run the checks every CHECK_INTERVAL_S, for as long as the app runs
     (main.py starts it when the checks are switched on)."""
@@ -311,7 +326,7 @@ async def loop() -> None:
     round_number = 0
     while True:
         try:
-            await asyncio.to_thread(run_checks, round_number)
+            await asyncio.to_thread(run_round, round_number)
         except Exception:
             logger.exception("The upstream checks failed")
         round_number += 1
