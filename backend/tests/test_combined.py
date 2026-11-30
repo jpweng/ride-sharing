@@ -486,17 +486,18 @@ def test_a_ride_between_two_legs_has_no_walk_to_the_car(both_ends):
 
 def test_the_card_shows_the_walk():
     script = (FRONTEND / "combined.js").read_text()
+    app = (FRONTEND / "app.js").read_text()  # the walk's step and note, shared with a drive for the whole trip
     # A step of its own in the details, before the car of a ride first, after it for a ride last.
-    assert '${walked === "pickup" ? walkStep("pickup", m, origin) : ""}${transitStep(before)}' in script
-    assert '${transitStep(after)}${walked === "dropoff" ? walkStep("dropoff", m, destination) : ""}' in script
-    step = script[script.index("function walkStep(kind, m, own) {"):script.index("function walkNote(kind, m) {")]
+    assert '${walked === "pickup" ? walkStep("pickup", m.pickup, m.pickup.walk_min, m.starts, origin) : ""}${transitStep(before)}' in script
+    assert '${transitStep(after)}${walked === "dropoff" ? walkStep("dropoff", m.dropoff, m.dropoff.walk_min, m.arrives, destination) : ""}' in script
+    step = app[app.index("function walkStep(kind, point, minutes, ownTime, own) {"):app.index("function walkNote(kind, point, minutes) {")]
     # From when they leave to the car's time (or from the car's to when they are there).
-    assert 'kind === "pickup" ? [m.starts, point.time] : [point.time, m.arrives]' in step
+    assert 'kind === "pickup" ? [ownTime, point.time] : [point.time, ownTime]' in step
     assert 't(kind === "pickup" ? "combined.walkToPickup" : "combined.walkFromDropoff")' in step
-    assert 't("combined.walkAbout", { duration: fmtMinutes(point.walk_min) })' in step and "directions-link" in step
+    assert 't("combined.walkAbout", { duration: fmtMinutes(minutes) })' in step and "directions-link" in step
     # On the card, beyond a short walk, instead of the distance alone.
-    assert "${walked ? walkNote(walked, m) : farGapsNote(carEnd)}" in script
-    assert 'kind === "pickup" ? "combined.pickupWalk" : "combined.dropoffWalk"' in script
+    assert "${walked ? walkNote(walked, m[walked], m[walked].walk_min) : farGapsNote(carEnd)}" in script
+    assert 'kind === "pickup" ? "combined.pickupWalk" : "combined.dropoffWalk"' in app
 
 
 def test_the_page_shows_them():

@@ -101,6 +101,26 @@ def drive(day: str, pickup: str, dropoff: str, drive_id: int = 1) -> dict:
     }
 
 
+def drive_with_walks(day: str, starts: str, pickup: str, dropoff: str, arrives: str, drive_id: int = 1,
+                     pickup_km: float = 1.3, dropoff_km: float = 0.5, named: bool = True) -> dict:
+    """A drive for the whole trip as a search gives it since the walks count
+    (meeting_points.py): the car's `pickup` and `dropoff`, and the
+    passenger's own `starts` and `arrives`, the walks between them counted
+    (a time equal to the car's: no walk counted at that end)."""
+    def minutes(a, b):
+        return (int(b[:2]) * 60 + int(b[3:])) - (int(a[:2]) * 60 + int(a[3:]))
+
+    match = drive(day, pickup, dropoff, drive_id)
+    to_pickup, from_dropoff = minutes(starts, pickup), minutes(dropoff, arrives)
+    match["pickup"].update(gap_km=pickup_km, walk_min=to_pickup or round(pickup_km * 1.3 * 12) or None)
+    match["dropoff"].update(gap_km=dropoff_km)
+    match["dropoff"]["onward"].update(walk_min=from_dropoff or round(dropoff_km * 1.3 * 12), walk_km=round(dropoff_km * 1.3, 1))
+    if not named:
+        match["pickup"]["name"] = match["dropoff"]["name"] = None
+    match.update(starts=f"{day}T{starts}", arrives=f"{day}T{arrives}", total_min=minutes(starts, arrives))
+    return match
+
+
 def ride_then_transit(day: str, drive_id: int = 2) -> dict:
     """A ride first, then public transport: the car passes 1.3 km from the
     passenger's start at 16:15, a 20-minute walk they start at 15:55; the
