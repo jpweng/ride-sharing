@@ -77,7 +77,8 @@ and back.
   for a length of time, except to let a moment pass in which nothing must happen.
 - Check that the test fails without the change it is for.
 - A place search is answered by the test too (`test_browser_place_fields.py`): the fields ask
-  photon.komoot.io and geo.admin.ch, which a test never reaches.
+  photon.komoot.io and geo.admin.ch, which a test never reaches. `Source` in
+  `test_browser_place_search.py` answers one of them late, never or with an error.
 
 ## What is covered
 
@@ -89,3 +90,4 @@ and back.
 | `test_browser_place_fields.py` | chooses From and To by keyboard: the highlighted place is named to a screen reader, Enter chooses it | #69 |
 | `test_browser_drive_walk.py` | reads a drive's card: it starts when they leave for the pickup and ends when they are there, with the walks as steps | |
 | `test_browser_ticket_price.py` | reads what a ticket costs: the estimate, or "price on SBB's site" on a line the tariff says nothing about | #94 |
+| `test_browser_place_search.py` | types a place while one of the two place services is slow, down or never answers: the list shows what the other one found, and adds the late places under it | |
