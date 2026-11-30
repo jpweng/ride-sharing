@@ -23,11 +23,10 @@
 #                           paying for a seat with Stripe (optional: nothing is
 #                           charged without both; see docs/payments.md)
 #   OJP_API_KEY, OJP_FARE_API_KEY
-#                           a key of opentransportdata.swiss, for the real
-#                           price of a public transport ticket (optional:
-#                           the distance tariff without it); the second only
-#                           if its price service wants a key of its own (see
-#                           docs/train-fares.md)
+#                           the keys of opentransportdata.swiss's "OJP 2.0"
+#                           and "OJP Fare" products, for the real price of a
+#                           public transport ticket (optional: the distance
+#                           tariff without the first; see docs/train-fares.md)
 #   SERVICE_FEE_PERCENT, SERVICE_FEE_FIXED_CHF
 #                           the service fee added to what a passenger pays
 #                           (optional: no fee without them)

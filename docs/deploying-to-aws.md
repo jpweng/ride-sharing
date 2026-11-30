@@ -87,10 +87,10 @@ Optional repo **secret**: `CONTACT_EMAIL`, the address the contact form's messag
 (see [The contact page](contact.md)); unset, the contact page says the form isn't available. A
 secret and not a variable, because the deploy log of a public repository shows variables' values.
 
-Optional repo **secret**: `OJP_API_KEY`, a key of opentransportdata.swiss, for the real price of a
-public transport ticket (see [Train fares](train-fares.md#switching-on-the-real-prices)); unset,
-the site shows the distance tariff. `OJP_FARE_API_KEY` only if its price service wants a key of
-its own.
+Optional repo **secrets**: `OJP_API_KEY` and `OJP_FARE_API_KEY`, the keys of opentransportdata.swiss's
+"OJP 2.0" and "OJP Fare" products, for the real price of a public transport ticket (see
+[Train fares](train-fares.md#switching-on-the-real-prices)); without the first, the site shows
+the distance tariff.
 
 Optional, for sign-in with Google and Apple: the repo variables `GOOGLE_CLIENT_ID`, `APPLE_CLIENT_ID`,
 `APPLE_TEAM_ID`, `APPLE_KEY_ID` and the repo secrets `GOOGLE_CLIENT_SECRET`, `APPLE_PRIVATE_KEY`; see

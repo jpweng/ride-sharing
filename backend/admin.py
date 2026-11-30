@@ -33,8 +33,6 @@ Eight requests, of the service's 20,000 a day.
 import argparse
 import sys
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta
-
 import requests
 
 import auth
@@ -57,36 +55,37 @@ FARE_CHECKS = [
 ]
 
 
-def _products(delivery: ET.Element) -> list[str]:
-    """Every ticket of a fare answer, as a line to read."""
+def _tickets(delivery: ET.Element) -> list[str]:
+    """The tickets of a fare answer, each kind once with how many of the
+    trips it was the answer for, as lines to read."""
     def text(product, *tags):
-        return next((found for tag in tags if (found := product.findtext(f"{{{fares.OJP_NS}}}{tag}"))), "-")
-    return [
-        f"{text(p, 'FareProductId')} {text(p, 'FareProductName')}: {text(p, 'Currency')} {text(p, 'Price')},"
-        f" {text(p, 'FareClass', 'TravelClass')}, card {text(p, 'RequiredCard')}"
-        for p in delivery.iter(f"{{{fares.OJP_NS}}}FareProduct")
-    ]
+        return next((found.strip() for tag in tags if (found := product.findtext(f"{{{fares.OJP_NS}}}{tag}"))), "-")
+    seen: dict[str, int] = {}
+    for p in delivery.iter(f"{{{fares.OJP_NS}}}FareProduct"):
+        line = (f"{text(p, 'FareProductId')} {text(p, 'FareProductName')}: {text(p, 'Currency')} {text(p, 'Price')},"
+                f" {text(p, 'FareClass', 'TravelClass')}, card {text(p, 'RequiredCard')}")
+        seen[line] = seen.get(line, 0) + 1
+    return [f"{line} (x{count})" for line, count in sorted(seen.items())]
 
 
 def check_fares(out=print) -> int:
-    """Asks the price service for FARE_CHECKS' trips, tomorrow at 10:00, and
-    says what it answered. 0 when every trip got a price."""
-    key = fares._api_key()
-    if not key:
+    """Asks the price service for FARE_CHECKS' trips, as the site does
+    (fares.ask_ojp_full_fare), and says what it answered. 0 when every trip
+    got a price."""
+    if not fares._api_key():
         out("OJP_API_KEY isn't set: the site shows the distance tariff, and no price on mountain lines.")
         return 1
-    when = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%dT10:00:00")
+    out(f"Departures asked for: {fares.OJP_TRIPS_ASKED} from {fares.price_check_time()} (Swiss time).")
     priced = 0
     for a, b in FARE_CHECKS:
         tariff = fares.fare_for_straight_km(matching.haversine_km(a["lat"], a["lon"], b["lat"], b["lon"]))
         out(f"{a['name']} -> {b['name']} (the tariff on the straight line: CHF {tariff['full_chf']:.2f})")
         try:
-            trips = fares._post_xml(fares.OJP_TRIP_URL, key, fares.ojp_trip_request_xml(a["id"], b["id"], when, a["name"], b["name"]))
-            trip = next(trips.iter(f"{{{fares.OJP_NS}}}Trip"), None)
-            if trip is None:
+            trips = fares.ojp_trips(a, b)
+            if not trips:
                 out("  no trip in the answer to the trip request")
                 continue
-            delivery = fares._post_xml(fares.OJP_FARE_URL, fares._fare_api_key(), fares.ojp_fare_request_xml(trip))
+            delivery = fares.ojp_fare_delivery(trips)
         except requests.HTTPError as err:
             out(f"  refused: HTTP {err.response.status_code} from {err.response.url}: {err.response.text[:300]!r}")
             if err.response.status_code in (401, 403):
@@ -96,11 +95,14 @@ def check_fares(out=print) -> int:
         except (requests.RequestException, ET.ParseError) as err:
             out(f"  failed: {err}")
             continue
+        if delivery is None:
+            out(f"  {len(trips)} trips, and no price for any of them")
+            continue
         full = fares.parse_ojp_full_fare(delivery)
         priced += full is not None
         out(f"  full fare: CHF {full:.2f}, half fare CHF {fares.half_fare_chf(full):.2f}" if full is not None
             else "  no price the site would show, among:")
-        for line in _products(delivery):
+        for line in _tickets(delivery):
             out(f"    {line}")
     out(f"{priced} of {len(FARE_CHECKS)} trips priced.")
     return 0 if priced == len(FARE_CHECKS) else 1

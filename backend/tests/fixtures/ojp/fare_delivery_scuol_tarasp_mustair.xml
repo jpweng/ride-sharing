@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ns2:OJP xmlns="https://www.siri.org.uk/siri" xmlns:ojp="https://www.vdv.de/ojp" xmlns:ns2="http://www.vdv.de/ojp" version="2.0">
+  <ns2:OJPResponse>
+    <ns3:ServiceDelivery xmlns:ns3="http://www.siri.org.uk/siri">
+      <ns3:ResponseTimestamp>2026-11-30T11:31:27.486474</ns3:ResponseTimestamp>
+      <ns3:ProducerRef>OJP2NOVA</ns3:ProducerRef>
+      <ns2:OJPFareDelivery>
+        <ns3:ResponseTimestamp>2026-11-30T11:31:27.486474</ns3:ResponseTimestamp>
+        <ns3:Status>true</ns3:Status>
+        <ns2:FareResult>
+          <ns2:Id>ID-C46EBD20-10E5-4CAE-A2CE-3F58BD8C203B</ns2:Id>
+          <ns2:TripFareResult>
+            <ns2:FromLegIdRef>1</ns2:FromLegIdRef>
+            <ns2:ToLegIdRef>3</ns2:ToLegIdRef>
+            <ns2:FareProduct>
+              <ns2:FareProductId>84004</ns2:FareProductId>
+              <ns2:FareProductName>Sparbillett</ns2:FareProductName>
+              <ns2:FareAuthorityRef>ch:1:sboid:101704</ns2:FareAuthorityRef>
+              <ns2:FareAuthorityText>Alliance SwissPass</ns2:FareAuthorityText>
+              <ns2:Price>38.00</ns2:Price>
+              <ns2:NetPrice>34.92</ns2:NetPrice>
+              <ns2:Currency>CHF</ns2:Currency>
+              <ns2:VatRate>8.1</ns2:VatRate>
+              <ns2:FareClass>firstClass</ns2:FareClass>
+            </ns2:FareProduct>
+          </ns2:TripFareResult>
+          <ns2:TripFareResult>
+            <ns2:FromLegIdRef>1</ns2:FromLegIdRef>
+            <ns2:ToLegIdRef>3</ns2:ToLegIdRef>
+            <ns2:FareProduct>
+              <ns2:FareProductId>84004</ns2:FareProductId>
+              <ns2:FareProductName>Sparbillett</ns2:FareProductName>
+              <ns2:FareAuthorityRef>ch:1:sboid:101704</ns2:FareAuthorityRef>
+              <ns2:FareAuthorityText>Alliance SwissPass</ns2:FareAuthorityText>
+              <ns2:Price>23.40</ns2:Price>
+              <ns2:NetPrice>21.5</ns2:NetPrice>
+              <ns2:Currency>CHF</ns2:Currency>
+              <ns2:VatRate>8.1</ns2:VatRate>
+              <ns2:FareClass>secondClass </ns2:FareClass>
+            </ns2:FareProduct>
+          </ns2:TripFareResult>
+        </ns2:FareResult>
+        <ns2:FareResult>
+          <ns2:Id>ID-E9E9914B-3CD4-4B28-8D32-51947DCFE6F2</ns2:Id>
+          <ns2:TripFareResult>
+            <ns2:FromLegIdRef>1</ns2:FromLegIdRef>
+            <ns2:ToLegIdRef>3</ns2:ToLegIdRef>
+            <ns2:FareProduct>
+              <ns2:FareProductId>84004</ns2:FareProductId>
+              <ns2:FareProductName>Sparbillett</ns2:FareProductName>
+              <ns2:FareAuthorityRef>ch:1:sboid:101704</ns2:FareAuthorityRef>
+              <ns2:FareAuthorityText>Alliance SwissPass</ns2:FareAuthorityText>
+              <ns2:Price>30.20</ns2:Price>
+              <ns2:NetPrice>27.75</ns2:NetPrice>
+              <ns2:Currency>CHF</ns2:Currency>
+              <ns2:VatRate>8.1</ns2:VatRate>
+              <ns2:FareClass>secondClass </ns2:FareClass>
+            </ns2:FareProduct>
+          </ns2:TripFareResult>
+          <ns2:TripFareResult>
+            <ns2:FromLegIdRef>1</ns2:FromLegIdRef>
+            <ns2:ToLegIdRef>3</ns2:ToLegIdRef>
+            <ns2:FareProduct>
+              <ns2:FareProductId>84004</ns2:FareProductId>
+              <ns2:FareProductName>Sparbillett</ns2:FareProductName>
+              <ns2:FareAuthorityRef>ch:1:sboid:101704</ns2:FareAuthorityRef>
+              <ns2:FareAuthorityText>Alliance SwissPass</ns2:FareAuthorityText>
+              <ns2:Price>38.00</ns2:Price>
+              <ns2:NetPrice>34.92</ns2:NetPrice>
+              <ns2:Currency>CHF</ns2:Currency>
+              <ns2:VatRate>8.1</ns2:VatRate>
+              <ns2:FareClass>firstClass</ns2:FareClass>
+            </ns2:FareProduct>
+          </ns2:TripFareResult>
+        </ns2:FareResult>
+        <ns2:FareResult>
+          <ns2:Id>ID-4E08BBF6-0BAD-4DD7-B4E6-5511B5B563FA</ns2:Id>
+          <ns2:TripFareResult>
+            <ns2:FromLegIdRef>1</ns2:FromLegIdRef>
+            <ns2:ToLegIdRef>3</ns2:ToLegIdRef>
+            <ns2:FareProduct>
+              <ns2:FareProductId>84004</ns2:FareProductId>
+              <ns2:FareProductName>Sparbillett</ns2:FareProductName>
+              <ns2:FareAuthorityRef>ch:1:sboid:101704</ns2:FareAuthorityRef>
+              <ns2:FareAuthorityText>Alliance SwissPass</ns2:FareAuthorityText>
+              <ns2:Price>38.00</ns2:Price>
+              <ns2:NetPrice>34.92</ns2:NetPrice>
+              <ns2:Currency>CHF</ns2:Currency>
+              <ns2:VatRate>8.1</ns2:VatRate>
+              <ns2:FareClass>firstClass</ns2:FareClass>
+            </ns2:FareProduct>
+          </ns2:TripFareResult>
+          <ns2:TripFareResult>
+            <ns2:FromLegIdRef>1</ns2:FromLegIdRef>
+            <ns2:ToLegIdRef>3</ns2:ToLegIdRef>
+            <ns2:FareProduct>
+              <ns2:FareProductId>84004</ns2:FareProductId>
+              <ns2:FareProductName>Sparbillett</ns2:FareProductName>
+              <ns2:FareAuthorityRef>ch:1:sboid:101704</ns2:FareAuthorityRef>
+              <ns2:FareAuthorityText>Alliance SwissPass</ns2:FareAuthorityText>
+              <ns2:Price>34.80</ns2:Price>
+              <ns2:NetPrice>31.98</ns2:NetPrice>
+              <ns2:Currency>CHF</ns2:Currency>
+              <ns2:VatRate>8.1</ns2:VatRate>
+              <ns2:FareClass>secondClass </ns2:FareClass>
+            </ns2:FareProduct>
+          </ns2:TripFareResult>
+        </ns2:FareResult>
+        <ns2:FareResult>
+          <ns2:Id>ID-6D3EC917-E8AB-43FF-8314-2706B11D8B3F</ns2:Id>
+          <ns2:TripFareResult>
+            <ns2:FromLegIdRef>1</ns2:FromLegIdRef>
+            <ns2:ToLegIdRef>5</ns2:ToLegIdRef>
+            <ns2:FareProduct>
+              <ns2:FareProductId>84004</ns2:FareProductId>
+              <ns2:FareProductName>Sparbillett</ns2:FareProductName>
+              <ns2:FareAuthorityRef>ch:1:sboid:101704</ns2:FareAuthorityRef>
+              <ns2:FareAuthorityText>Alliance SwissPass</ns2:FareAuthorityText>
+              <ns2:Price>44.60</ns2:Price>
+              <ns2:NetPrice>40.99</ns2:NetPrice>
+              <ns2:Currency>CHF</ns2:Currency>
+              <ns2:VatRate>8.1</ns2:VatRate>
+              <ns2:FareClass>firstClass</ns2:FareClass>
+            </ns2:FareProduct>
+          </ns2:TripFareResult>
+          <ns2:TripFareResult>
+            <ns2:FromLegIdRef>1</ns2:FromLegIdRef>
+            <ns2:ToLegIdRef>5</ns2:ToLegIdRef>
+            <ns2:FareProduct>
+              <ns2:FareProductId>125</ns2:FareProductId>
+              <ns2:FareProductName>Streckenbillett</ns2:FareProductName>
+              <ns2:FareAuthorityRef>ch:1:sboid:101704</ns2:FareAuthorityRef>
+              <ns2:FareAuthorityText>Alliance SwissPass</ns2:FareAuthorityText>
+              <ns2:Price>37.60</ns2:Price>
+              <ns2:NetPrice>34.55</ns2:NetPrice>
+              <ns2:Currency>CHF</ns2:Currency>
+              <ns2:VatRate>8.1</ns2:VatRate>
+              <ns2:FareClass>secondClass </ns2:FareClass>
+            </ns2:FareProduct>
+          </ns2:TripFareResult>
+        </ns2:FareResult>
+      </ns2:OJPFareDelivery>
+    </ns3:ServiceDelivery>
+  </ns2:OJPResponse>
+</ns2:OJP>

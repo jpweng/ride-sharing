@@ -36,10 +36,11 @@ def test_it_prints_each_trips_price_and_every_ticket_it_was_chosen_from(service)
     fake = service(*[TRIP_DELIVERY, FARE_DELIVERY] * len(admin.FARE_CHECKS))
     code, text = _run()
     assert code == 0 and f"{len(admin.FARE_CHECKS)} of {len(admin.FARE_CHECKS)} trips priced." in text
+    assert text.startswith(f"Departures asked for: {fares.OJP_TRIPS_ASKED} from {fares.price_check_time()}")
     assert "Lausanne -> Genève (the tariff on the straight line: CHF 23.80)" in text
     assert text.count("full fare: CHF 27.20, half fare CHF 13.60") == len(admin.FARE_CHECKS)
     # The tickets of the answer, the ones passed over too: what to look at when a price seems wrong.
-    assert "125 Streckenbillett: CHF 27.20, secondClass, card -" in text
+    assert "125 Streckenbillett: CHF 27.20, secondClass, card - (x1)" in text
     assert "84004 Sparbillett: CHF 19.90, secondClass, card -" in text
     assert "125 Streckenbillett: CHF 13.60, secondClass, card HTA" in text
     # Two requests a trip, each naming its stations.

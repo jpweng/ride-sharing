@@ -8,6 +8,7 @@ import os
 import threading
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 import requests
@@ -208,6 +209,75 @@ def test_without_an_ordinary_ticket_the_cheapest_single_ticket_counts():
     assert fares.parse_ojp_full_fare(ET.fromstring(network)) == 4.60
     only_passes = _fare_delivery(("1", "1", _product("52.00", number="80040", name="Spartageskarte")))
     assert fares.parse_ojp_full_fare(ET.fromstring(only_passes)) is None
+
+
+REAL_ANSWERS = Path(__file__).parent / "fixtures" / "ojp"
+
+
+@pytest.mark.parametrize("answer, full_fare", [
+    # Four departures: three with a saver ticket (CHF 23.40 to 34.80), one with the ordinary ticket.
+    ("fare_delivery_scuol_tarasp_mustair", 37.60),
+    # Nine departures: five with a saver ticket, four with the ordinary one.
+    ("fare_delivery_lausanne_geneve", 23.80),
+])
+def test_the_services_own_answers_give_the_ordinary_tickets_price(answer, full_fare):
+    # What the service answered on 30 November 2026, as it came.
+    delivery = ET.fromstring((REAL_ANSWERS / f"{answer}.xml").read_bytes())
+    assert fares.parse_ojp_full_fare(delivery) == full_fare
+    # It writes the 2nd class with a space after it, and gives one ticket per class and departure.
+    classes = {p.findtext(f"{{{fares.OJP_NS}}}FareClass") for p in delivery.iter(f"{{{fares.OJP_NS}}}FareProduct")}
+    assert classes == {"secondClass ", "firstClass"}
+    # The cheapest 2nd class ticket in it is a saver ticket, well under the ordinary one.
+    cheapest = min(float(p.findtext(f"{{{fares.OJP_NS}}}Price")) for p in delivery.iter(f"{{{fares.OJP_NS}}}FareProduct")
+                   if p.findtext(f"{{{fares.OJP_NS}}}FareClass").strip() == "secondClass")
+    assert cheapest < full_fare * 0.7
+
+
+def _departure(trip_id, *products):
+    body = "".join(f"<TripFareResult><FromLegIdRef>1</FromLegIdRef><ToLegIdRef>1</ToLegIdRef>{p}</TripFareResult>" for p in products)
+    return f"<FareResult><Id>{trip_id}</Id>{body}</FareResult>"
+
+
+def test_of_several_departures_the_ordinary_ticket_counts_wherever_it_is():
+    saver = _product("16.20", number="84004", name="Sparbillett")
+    delivery = (f'<OJP {OJP} version="2.0"><OJPFareDelivery>'
+                + _departure("T1", saver, _product("40.60", fare_class="firstClass"))
+                + _departure("T2", _product("23.80"), _product("40.60", fare_class="firstClass"))
+                + _departure("T3", _product("26.40"))  # by another way, at another price: the lower one counts
+                + "</OJPFareDelivery></OJP>")
+    assert fares.parse_ojp_full_fare(ET.fromstring(delivery)) == 23.80
+    # Saver tickets on every departure: no price to show.
+    only_savers = f'<OJP {OJP} version="2.0"><OJPFareDelivery>{_departure("T1", saver)}{_departure("T2", saver)}</OJPFareDelivery></OJP>'
+    assert fares.parse_ojp_full_fare(ET.fromstring(only_savers)) is None
+
+
+def test_a_price_is_asked_for_several_morning_departures_at_once(ojp, monkeypatch):
+    monkeypatch.setattr(fares, "price_check_time", lambda: "2026-12-01T06:00:00")
+    two_trips = TRIP_DELIVERY.replace("</OJPTripDelivery>", TRIP_DELIVERY[TRIP_DELIVERY.index("<TripResult>"):TRIP_DELIVERY.index("</OJPTripDelivery>")].replace("T1", "T2") + "</OJPTripDelivery>")
+    fake = ojp(two_trips, FARE_DELIVERY)
+    assert fares.ask_ojp_full_fare(LAUSANNE, GENEVE) == 27.20
+    ns = {"ojp": fares.OJP_NS, "siri": fares.SIRI_NS}
+    (_, trip_xml, _), (_, fare_xml, _) = fake.calls
+    trip_request = ET.fromstring(trip_xml)
+    assert trip_request.find(".//ojp:Params/ojp:NumberOfResults", ns).text == str(fares.OJP_TRIPS_ASKED) == "8"
+    assert trip_request.find(".//ojp:Origin/ojp:DepArrTime", ns).text == "2026-12-01T05:00:00Z"  # 06:00 in Switzerland
+    # One fare request, with every trip of the answer in a request of its own.
+    service = ET.fromstring(fare_xml).find(".//siri:ServiceRequest", ns)
+    requests_ = service.findall("ojp:OJPFareRequest", ns)
+    assert [r.find("ojp:TripFareRequest/ojp:Trip/ojp:Id", ns).text for r in requests_] == ["T1", "T2"]
+    assert all(r.find("ojp:Params/ojp:Traveller/ojp:EntitlementProducts", ns) is not None for r in requests_)
+
+
+@pytest.mark.parametrize("now, asked_from", [
+    ("2026-11-30T12:00", "2026-12-01T06:00:00"),  # a Monday: tomorrow
+    ("2026-12-01T05:00", "2026-12-02T06:00:00"),  # before six: still tomorrow, never today
+    ("2026-12-04T23:30", "2026-12-07T06:00:00"),  # a Friday: Monday
+    ("2026-12-05T10:00", "2026-12-07T06:00:00"),  # a Saturday
+    ("2026-12-06T10:00", "2026-12-07T06:00:00"),  # a Sunday
+])
+def test_the_departures_asked_for_are_on_the_next_working_morning(now, asked_from):
+    assert fares.price_check_time(datetime.fromisoformat(now)) == asked_from
+    assert datetime.fromisoformat(fares.price_check_time()) > datetime.now()
 
 
 def test_an_answer_with_the_older_names_is_read_too():

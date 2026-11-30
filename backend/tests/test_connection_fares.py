@@ -141,7 +141,7 @@ def test_without_the_legs_distances_the_straight_line_is_all_there_is():
 
 def test_the_real_fare_is_given_on_a_mountain_line_too(monkeypatch):
     monkeypatch.setenv("OJP_API_KEY", "test-key")
-    monkeypatch.setattr(fares, "ask_ojp_full_fare", lambda from_station, to_station, when: 37.60)
+    monkeypatch.setattr(fares, "ask_ojp_full_fare", lambda from_station, to_station: 37.60)
     fare = _fare("scuol_tarasp_mustair")
     assert (fare["full_chf"], fare["half_chf"], fare["approximate"], fare["source"]) == (37.60, 18.80, True, "ojp")
 
@@ -183,7 +183,7 @@ def test_a_combined_trip_never_waits_for_the_price_service(monkeypatch):
 
     answer = threading.Event()
 
-    def ask(from_station, to_station, when):
+    def ask(from_station, to_station):
         assert answer.wait(timeout=10)
         return 21.40
 

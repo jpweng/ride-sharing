@@ -56,16 +56,31 @@ lines too.
 ## The real prices
 
 With a key, the price of a connection comes from opentransportdata.swiss: an OJP 2.0 trip request
-between the connection's two stations, then an OJPFare request for that trip, 2nd class, an adult
-without a travelcard. OJPFare is backed by NOVA, the system Swiss tickets are sold from.
+between the connection's two stations, then an OJPFare request for the trips it answers, 2nd
+class, an adult without a travelcard. OJPFare is backed by NOVA, the system Swiss tickets are
+sold from. First tried with keys on 30 November 2026: Lausanne → Genève CHF 23.80, Zürich HB →
+Bern CHF 53.00, Visp → Zermatt CHF 38.00, Scuol-Tarasp → Müstair CHF 37.60 (issue #94's price on
+SBB).
 
 - **Which ticket:** the ordinary one ("Streckenbillett", product 125), else the cheapest single
   ticket of a fare network. Saver tickets and day passes are passed over: the service adds a
   discounted day pass to long trips (product 2361), which its documentation says to filter.
+- **Several departures at once.** The service gives one ticket per class for a trip, the
+  cheapest: a saver ticket wherever one is on sale, which is most trains outside the rush hours
+  (Lausanne → Genève at 10:00: CHF 14.80). The ordinary ticket costs the same on every train, so
+  the price is asked for 8 departures from 06:00 on the next working day (`OJP_TRIPS_ASKED`,
+  `price_check_time`), in one request: some of them have no saver ticket, and theirs is the
+  price. Not the time of the search, then, which changes nothing to an ordinary ticket. Saver
+  tickets on all of them: no price from the service, and the distance tariff.
+- **An adult at the full fare** is a traveller with an empty list of travelcards in the request.
+  Without a traveller the service prices for a half-fare card; with a traveller that has no such
+  list it fails. A trip it has no price for is answered with HTTP 400, which is no price and not
+  a failure.
 - **Still "about":** `source` is `ojp` and `approximate` stays `true`. The service is a beta that
   answers from a test system, and says its prices aren't binding.
 - **A search never waits for it.** A price that isn't known yet is asked for in the background.
-  The public transport option takes it if it is there within 1.5 seconds (`OJP_WAIT_S`); a
+  The public transport option takes it if it is there within 2 seconds (`OJP_WAIT_S`; the
+  service takes about 1.5); a
   combined trip's leg doesn't wait at all. Otherwise the search shows the distance tariff (or no
   price, on a mountain line), and the price is there for the next search: kept for a day per pair
   of stations, a failure for ten minutes.
@@ -82,31 +97,34 @@ without a travelcard. OJPFare is backed by NOVA, the system Swiss tickets are so
 
 ### Switching on the real prices
 
-1. Register on <https://api-manager.opentransportdata.swiss/> and create a key (a token) there.
-   The limits page lists OJP 2.0 and OJPFare under the same key.
+1. Register on <https://api-manager.opentransportdata.swiss/> and create an app there for each of
+   the two API products, "OJP 2.0" and "OJP Fare": each gives a key (a token) of its own. The
+   first is `OJP_API_KEY`, the second `OJP_FARE_API_KEY`.
 2. Try it, from a checkout of the repository, with the key typed in the terminal:
 
    ```bash
-   OJP_API_KEY=<the key> uv run python backend/admin.py check-fares
+   OJP_API_KEY=<the first> OJP_FARE_API_KEY=<the second> uv run python backend/admin.py check-fares
    ```
 
    It asks for four trips (eight requests) and prints each one's price next to the distance
-   tariff, with every ticket the answer held. Expect a price close to the tariff for Lausanne →
-   Genève, and one well above it for Visp → Zermatt and Scuol-Tarasp → Müstair (SBB sold the
-   latter at CHF 37.60 on 29 November 2026, issue #94). "4 of 4 trips priced." means the site can
-   use it. A refusal (HTTP 403) on the second request of a trip
-   only: the price service wants a key of its own, set as `OJP_FARE_API_KEY` next to the first.
-3. Set it for the site, then deploy (run "Test and deploy" again, or merge anything):
+   tariff, with the tickets the answer held. "4 of 4 trips priced." means the site can use it. A
+   refusal (HTTP 403) from an address ending in `/ojpfare/`: the second key is missing or isn't
+   the price service's.
+3. Set them for the site, then deploy (run "Test and deploy" again, or merge anything):
 
    ```bash
-   gh secret set OJP_API_KEY   # asks for the value
+   gh secret set OJP_API_KEY        # asks for the value
+   gh secret set OJP_FARE_API_KEY
    ```
 
-4. Search Scuol-Tarasp → Müstair on the site, twice a few seconds apart: the second time, "Public
-   transport" shows a price where it said "price on SBB's site". On the server,
+4. Search Scuol-Tarasp → Müstair on the site: "Public transport" shows "about CHF 37.60 (half fare
+   about CHF 18.80)" where it said "price on SBB's site" (if not at once, on a second search a few
+   seconds later). On the server,
    `docker compose exec app python backend/admin.py check-fares` asks the same four trips with
    the site's own key.
 
-To switch it off again: `gh secret delete OJP_API_KEY`, and deploy.
+To switch it off again: `gh secret delete OJP_API_KEY`, and deploy. The secrets are GitHub's
+(encrypted, readable by the deployment only), which writes them into the server's `.env` file
+like the other settings ([Deploying to AWS](deploying-to-aws.md)).
 
 `OJP_TRIP_URL` and `OJP_FARE_URL` override the two addresses (not passed in production).
