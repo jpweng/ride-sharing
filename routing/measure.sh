@@ -16,6 +16,9 @@
 #
 # "anon" is the server's own memory, "file" the page cache of the mapped
 # data (the kernel can drop it under memory pressure and read it again).
+# The machine's page cache is emptied before each start (it needs sudo):
+# the build has just read every file, and pages somebody else read first
+# don't count against the container, so that its limit would limit nothing.
 set -euo pipefail
 
 IMAGE=${1:?usage: routing/measure.sh <image>}
@@ -99,9 +102,16 @@ summary() {
     }'
 }
 
+CACHE_EMPTIED=yes
+empty_page_cache() {
+  sync
+  sudo -n sh -c 'echo 3 > /proc/sys/vm/drop_caches' 2> /dev/null || CACHE_EMPTIED="no (no sudo): the limits below don't count the data read"
+}
+
 run() {
   local label=$1; shift
   docker rm -f "$NAME" > /dev/null 2>&1 || true
+  empty_page_cache
   local start ready
   start=$(date +%s%N)
   docker run -d --name "$NAME" -p "$PORT:5000" "$@" > /dev/null
@@ -170,6 +180,7 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 docker rm -f "$NAME" > /dev/null
+printf '\nPage cache emptied before each start: %s\n' "$CACHE_EMPTIED" >> "$REPORT"
 printf '\nCompose healthcheck: %s\n' "$HEALTH" >> "$REPORT"
 cat "$REPORT"
 [ "$HEALTH" = passing ]
