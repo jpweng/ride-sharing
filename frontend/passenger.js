@@ -2,9 +2,9 @@
 
 // ---------------------------------------------------------------------
 // The passenger page (docs/passenger-page.md): one card with two fields,
-// From and To. Once both are set the search runs by itself, for now; the
-// time shows with the results and can be changed. Loaded after app.js,
-// whose map, points, fields and search (findRide) it uses.
+// From and To, the time, and a Search button. A search is for now unless
+// the passenger chose a time. Loaded after app.js, whose map, points,
+// fields and search (findRide) it uses.
 // ---------------------------------------------------------------------
 const RIDE_ROLES = ["ride-origin", "ride-destination"];
 
@@ -61,60 +61,126 @@ document.getElementById("ride-swap").addEventListener("click", () => {
 });
 
 // ---------------------------------------------------------------------
-// The search starts by itself once both ends are set, and again when the time
-// or what it stands for is changed. It is for now (to arrive by a time: in
-// an hour), unless the passenger chose a time that is still ahead.
+// A search starts when the passenger asks for one: the Search button, or
+// Enter in the form. Filling the form in starts none: a search asks the
+// roads and the timetable for every drive it looks at, and the place, the
+// date, the hour and the minutes would each be one. It is for now (to
+// arrive by a time: in an hour), unless the passenger chose a time that is
+// still ahead.
 // ---------------------------------------------------------------------
-let rideSearchTimer = null;
-// The results have made way for a search that hasn't started yet.
+// The form still says what the search shown was for.
+let tripSearched = false;
+// A search asked for while the page wasn't the one shown: it starts when it is.
 let rideSearchOwed = false;
 
 // "Arrive by" without a time chosen: an hour from now (nobody arrives by now).
 const ARRIVE_BY_DEFAULT_MS = 60 * 60 * 1000;
 
-// Both ends are set, and the page is the one shown.
-function canSearch() {
-  return RIDE_ROLES.every((role) => points[role]) && document.getElementById("page-ride").classList.contains("active");
+const ridePage = () => document.getElementById("page-ride");
+
+// No results on the page, and none to come from a search still running.
+function resultsGone() {
+  searchNumber++; // an answer still on its way isn't shown
+  lastResults = null;
+  ["ride-status", "ride-ask-status"].forEach(hideStatus);
+  document.getElementById("ride-results").hidden = true;
+  ["ride-matches", "ride-combined", "ride-transit"].forEach((id) => (document.getElementById(id).innerHTML = ""));
+  resultsLayer.clearLayers();
 }
 
-// The search starts after `delayMs`, but what the page shows of the search
-// before goes at once (app.js: resultsSearching): from now on the form says
-// something else, and a ticket link still there would open SBB for the day
-// that was in the form before.
-function searchSoon(delayMs = 50) {
-  clearTimeout(rideSearchTimer);
-  if (!canSearch()) return;
-  resultsSearching();
-  rideSearchOwed = true;
-  rideSearchTimer = setTimeout(() => {
-    if (!canSearch()) return; // the page was left meanwhile: it searches when it shows again (below)
-    rideSearchOwed = false;
-    if (!rideTimeChosen || !(new Date(getDateTime("ride")) > new Date())) {
-      rideTimeChosen = false;
-      const arriving = document.getElementById("ride-time-kind").value === "arrive";
-      setDateTime("ride", new Date(Date.now() + (arriving ? ARRIVE_BY_DEFAULT_MS : 0)));
-    }
-    document.getElementById("ride-when").hidden = false;
-    rememberTrip();
-    findRide();
-  }, delayMs);
+// The form says something else than the search shown: its results go at
+// once. What was found is for another trip or another day, and so are its
+// links and buttons (a ticket on SBB for that day, a seat on that day's
+// drive). The next search is the passenger's to ask for.
+function formChanged() {
+  hideStatus("ride-status");
+  if (RIDE_ROLES.every((role) => points[role])) document.getElementById("ride-when").hidden = false;
+  rideSearchOwed = false;
+  if (!tripSearched) return;
+  tripSearched = false;
+  resultsGone();
 }
 
-window.addEventListener("point:set", (e) => {
-  if (RIDE_ROLES.includes(e.detail.role)) searchSoon();
+// Without a time chosen, or with one that has passed, a search is for now;
+// to arrive by a time, for in an hour.
+function timeForNow() {
+  if (rideTimeChosen && new Date(getDateTime("ride")) > new Date()) return;
+  rideTimeChosen = false;
+  const arriving = document.getElementById("ride-time-kind").value === "arrive";
+  setDateTime("ride", new Date(Date.now() + (arriving ? ARRIVE_BY_DEFAULT_MS : 0)));
+}
+
+// The end of the trip that isn't chosen yet, if any. Words typed in a field
+// without choosing a place are not one: the search would be for the place
+// chosen before.
+function missingEnd() {
+  return RIDE_ROLES.find((role) => {
+    const input = document.getElementById(`name-${role}`);
+    return !points[role] || (document.activeElement === input && input.value.trim() !== points[role].name);
+  });
+}
+
+// The search the passenger asked for. False when an end of the trip is
+// missing: the page says which, and its field takes the focus.
+function startSearch() {
+  const missing = missingEnd();
+  if (missing) {
+    showStatus("ride-status", t(missing === "ride-origin" ? "form.needOrigin" : "form.needDestination"), false);
+    document.getElementById(`name-${missing}`).focus();
+    return false;
+  }
+  if (!ridePage().classList.contains("active")) {
+    rideSearchOwed = true; // when the page shows (below)
+    return true;
+  }
+  rideSearchOwed = false;
+  timeForNow();
+  document.getElementById("ride-when").hidden = false;
+  tripSearched = true;
+  ridePage().classList.add("trip-searched");
+  rememberTrip();
+  findRide();
+  return true;
+}
+
+document.getElementById("ride-search").addEventListener("click", startSearch);
+
+// Enter anywhere in the form, except where it does something else: on a
+// place highlighted in a field's list (it chooses the place) and on a button.
+document.querySelector("#page-ride .trip-bar").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.defaultPrevented || e.repeat || e.target.closest("button")) return;
+  e.preventDefault();
+  // Out of the field: its list closes, and a phone's keyboard makes way for the results.
+  if (startSearch() && e.target.matches("input[type=text]")) e.target.blur();
 });
 
-// Signed in: the search again, now with the drivers' names. Signed out (or
-// the account deleted): the trip goes, from the page and from the browser.
-window.addEventListener("user:changed", () => (currentUser ? searchSoon() : clearTrip()));
+window.addEventListener("point:set", (e) => {
+  if (RIDE_ROLES.includes(e.detail.role)) formChanged();
+});
 
-// Leave at / Arrive by: the same time now stands for the other end of the trip.
-document.getElementById("ride-time-kind").addEventListener("change", () => searchSoon());
+// A trip put in the form by a click that asks for its search (app.js:
+// repeatSearch, for a ride request).
+window.addEventListener("ride:search", startSearch);
+
+// Signed in: the search shown again, now with the drivers' names. Signed
+// out (or the account deleted): the trip goes, from the page and from the
+// browser.
+window.addEventListener("user:changed", () => {
+  if (!currentUser) clearTrip();
+  else if (tripSearched) startSearch();
+});
+
+// Leave at / Arrive by: the same time now stands for the other end of the
+// trip; a time nobody chose becomes the one a search would be for.
+document.getElementById("ride-time-kind").addEventListener("change", () => {
+  timeForNow();
+  formChanged();
+});
 
 ["ride-date", "ride-hour", "ride-minute"].forEach((id) => {
   document.getElementById(id).addEventListener("change", () => {
     rideTimeChosen = true;
-    searchSoon(400); // the hour, then the minutes: one search
+    formChanged();
   });
 });
 
@@ -165,7 +231,9 @@ function rememberedTrip() {
   return null;
 }
 
-// Into the empty search page: the trip remembered, which then searches.
+// Into the empty search page: the trip remembered, and its search again.
+// It is the search the passenger asked for, on a page that was reloaded or
+// opened again (the tab of the emailed sign-in link).
 function restoreTrip() {
   const inputs = RIDE_ROLES.map((role) => document.getElementById(`name-${role}`));
   if (RIDE_ROLES.some((role) => points[role]) || inputs.some((input) => input.value.trim())) return;
@@ -180,35 +248,34 @@ function restoreTrip() {
     inputs[i].value = p.name;
     setPointCoords(RIDE_ROLES[i], p.lat, p.lon, p.name, ["place", "poi", "address"].includes(p.kind) ? p.kind : "point");
   });
+  startSearch();
 }
 
 // The search page as when first opened.
 function clearTrip() {
   forgetTrip();
-  clearTimeout(rideSearchTimer);
   rideSearchOwed = false;
+  tripSearched = false;
+  ridePage().classList.remove("trip-searched");
   RIDE_ROLES.forEach((role) => {
     clearPoint(role);
     document.getElementById(`name-${role}`).value = "";
   });
   rideTimeChosen = false;
   document.getElementById("ride-time-kind").value = "depart";
-  searchNumber++; // an answer still on its way isn't shown
-  lastResults = null;
-  ["ride-when", "ride-results"].forEach((id) => (document.getElementById(id).hidden = true));
-  hideStatus("ride-status");
-  resultsLayer.clearLayers();
+  document.getElementById("ride-when").hidden = true;
+  resultsGone();
 }
 
 // Hooking into app.js's page: the remembered trip comes back when the search
-// page shows empty, and a search that was about to start when the page was
-// left starts now.
+// page shows empty, and a search asked for while another page was shown
+// starts now.
 {
   const showRidePage = PAGES.ride.onShow;
   PAGES.ride.onShow = (...args) => {
     showRidePage(...args);
     restoreTrip();
-    if (rideSearchOwed) searchSoon();
+    if (rideSearchOwed) startSearch();
   };
   // app.js may have shown the page before this script ran.
   if (document.getElementById("page-ride").classList.contains("active")) restoreTrip();

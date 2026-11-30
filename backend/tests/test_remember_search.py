@@ -28,10 +28,12 @@ def test_remembered_when_a_search_starts_and_restored_into_the_empty_page():
     # Never over what the passenger has entered.
     assert "if (RIDE_ROLES.some((role) => points[role]) || inputs.some((input) => input.value.trim())) return;" in restore
     assert re.search(r"PAGES\.ride\.onShow = \(\.\.\.args\) => \{\s*showRidePage\(\.\.\.args\);\s*restoreTrip\(\);", SCRIPT)
+    # The trip that comes back is searched again, once: it is the search the passenger asked for.
+    assert "  startSearch();\n}" in restore
 
 
 def test_signing_out_forgets_it():
-    assert 'window.addEventListener("user:changed", () => (currentUser ? searchSoon() : clearTrip()));' in SCRIPT
+    assert re.search(r'window\.addEventListener\("user:changed", \(\) => \{\s*if \(!currentUser\) clearTrip\(\);', SCRIPT)
     clear = SCRIPT[SCRIPT.index("function clearTrip()"):SCRIPT.index("// Hooking into app.js's page")]
     assert "forgetTrip();" in clear and "clearPoint(role);" in clear
 

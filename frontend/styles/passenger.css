@@ -91,6 +91,8 @@ body[data-mode="passenger"].map-open.map-picking #map-hint {
   color: var(--muted);
 }
 #page-ride:has(#ride-results:not([hidden])) .ride-pitch { display: none; }
+/* Nor does it come back between two searches, when the form is changed. */
+#page-ride.trip-searched .ride-pitch { display: none; }
 
 .trip-card {
   position: relative;
@@ -166,6 +168,10 @@ body[data-mode="passenger"].map-open.map-picking #map-hint {
 .ride-when[hidden] { display: none; }
 .ride-when .datetime { flex: 1 1 260px; min-width: 0; }
 
+/* The Search button: under the form, as wide as it. */
+.ride-search { margin-top: 16px; padding: 13px; font-size: 16px; border-radius: 10px; }
+.ride-search svg { display: none; }
+
 /* Wide screens: one bar, From, To and when, wider than the column of
    results below it. The time is there from the start (it is for now). */
 @media (min-width: 980px) {
@@ -223,6 +229,28 @@ body[data-mode="passenger"].map-open.map-picking #map-hint {
   }
   body[data-mode="passenger"] .trip-bar .ride-when select:hover,
   body[data-mode="passenger"] .trip-bar .ride-when input:hover { background-color: var(--bg); }
+  /* The button ends the bar. */
+  body[data-mode="passenger"] .trip-bar .ride-search {
+    flex: none;
+    width: auto;
+    margin: 0 0 0 10px;
+    padding: 11px 20px;
+    font-size: 15px;
+  }
+}
+/* Where the bar is at its narrowest the button is a magnifying glass, and
+   the places keep their room. Its word stays its name for a screen reader. */
+@media (min-width: 980px) and (max-width: 1099px) {
+  body[data-mode="passenger"] .trip-bar .ride-search { padding: 10px 13px; }
+  body[data-mode="passenger"] .trip-bar .ride-search svg { display: block; }
+  body[data-mode="passenger"] .trip-bar .ride-search span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 @media (min-width: 1100px) {
   body[data-mode="passenger"] #page-ride { --bar-out: 200px; }

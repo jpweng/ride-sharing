@@ -44,7 +44,7 @@ Signed out, in a new private window of browser A, so nothing is remembered from 
 - [ ] **1.1** Open <https://rideandrail.ch>. **Expect:** the logo and "Ride and Rail", the subtitle
   "Carpooling for Switzerland", the DE FR IT EN picker, the Demo banner with "About", "Privacy",
   "Code of conduct" and "Contact", the tabs "Find a ride" and "Inbox", a "Passenger mode" button and
-  a "Sign in" link. The page is a card with From and To. No map, no search button.
+  a "Sign in" link. The page is a card with From and To, and a "Search" button. No map.
 - [ ] **1.2** Look at the language. **Expect:** your browser's first language among German, French,
   Italian and English, otherwise English.
 - [ ] **1.3** Click DE, FR, IT, EN in turn. **Expect:** every text changes at once without a reload,
@@ -98,11 +98,15 @@ Still signed out in browser A. Searching is public: everything here must work wi
   highlight, Enter takes the entry, Escape closes the list.
 - [ ] **2.4** Choose "Lausanne". **Expect:** the field holds the name and no search starts yet. On a
   window 980 px wide or more the time is already in the bar; narrower, it is not shown yet.
-- [ ] **2.5** In To, type "Genève" and choose it. **Expect:** "Searching…", then results, without
-  pressing anything. The time shows "Leave at", today, and now rounded up to five minutes.
+- [ ] **2.5** In To, type "Genève" and choose it. **Expect:** the time shows ("Leave at") and
+  still no search starts. Click "Search". **Expect:** "Searching…", then results. The time is today,
+  and now rounded up to five minutes.
+- [ ] **2.5b** Click into To and press Enter. **Expect:** the same search again, as with the button.
+  Click "Search" with From emptied in a new private window. **Expect:** "Choose where you're leaving
+  from.", the cursor in From, and no search.
 - [ ] **2.6** In To, try a street address ("Rue de Bourg 1 Lausanne"), a named place ("CHUV") and a
-  station ("Bern Bahnhof"). **Expect:** each is found, and choosing one searches again. Put "Genève"
-  back.
+  station ("Bern Bahnhof"). **Expect:** each is found; choosing one takes the results away and
+  starts no search; "Search" finds the new trip. Put "Genève" back and search.
 
 **The results**
 
@@ -148,21 +152,21 @@ Still signed out in browser A. Searching is public: everything here must work wi
 **The time**
 
 - [ ] **2.14** Before touching the time, turn "Leave at" into "Arrive by". **Expect:** the time
-  jumps to one hour from now and a new search runs. Every drop-off is at or before that time, the
+  jumps to one hour from now and the results go. Click "Search". Every drop-off is at or before that time, the
   latest first. Public transport connections arrive by it too, and the line gives the times of the
   one that leaves last.
-- [ ] **2.15** Turn it back to "Leave at". **Expect:** the time is now again, and the search runs
-  again.
-- [ ] **2.16** Choose tomorrow at 07:00. **Expect:** the results make way for "Searching…" the
-  moment the date changes, with no "Tickets on SBB" link or "Request a seat" button of the search
-  before left on the page; then one new search, about half a second after the last change. Pickups
-  are within four hours of 07:00, and every "Tickets on SBB" link opens SBB for tomorrow.
-- [ ] **2.17** Choose a time earlier today. **Expect:** the time goes back to now, and the search is
-  for now.
+- [ ] **2.15** Turn it back to "Leave at". **Expect:** the time is now again. Search.
+- [ ] **2.16** Choose tomorrow at 07:00. **Expect:** the results go the moment the date changes,
+  with no "Tickets on SBB" link or "Request a seat" button of the search before left on the page,
+  and no search starts, for the date, the hour or the minutes. Click "Search". **Expect:** one
+  search. Pickups are within four hours of 07:00, and every "Tickets on SBB" link opens SBB for
+  tomorrow.
+- [ ] **2.17** Choose a time earlier today and search. **Expect:** the time goes back to now, and
+  the search is for now.
 - [ ] **2.17b** Open the date's calendar. **Expect:** the days before today can't be chosen. Type
   yesterday's date by hand and click elsewhere. **Expect:** the date is today again.
-- [ ] **2.18** Click the round swap button. **Expect:** From and To change places and a new search
-  runs.
+- [ ] **2.18** Click the round swap button. **Expect:** From and To change places and the results
+  go; "Search" finds the trip back.
 
 **Picking a place on the map**
 
@@ -172,8 +176,8 @@ Still signed out in browser A. Searching is public: everything here must work wi
   (a shop, a stop, a company, else the address), with "Use this place" and up to three places under
   "Next to it:". Clicking one of those proposes it instead. Clicking elsewhere on the map proposes
   another place.
-- [ ] **2.21** Click "Use this place". **Expect:** the map closes, From shows the place, and the
-  search runs.
+- [ ] **2.21** Click "Use this place". **Expect:** the map closes, From shows the place, and
+  "Search" finds the trip from there.
 - [ ] **2.22** "Pick on map" again, zoom out until the whole country shows, click near a town.
   **Expect:** the town is proposed.
 - [ ] **2.23** Close the map without choosing, three times: with "Close the map", with a click

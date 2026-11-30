@@ -91,7 +91,12 @@ def test_the_highlighted_place_is_named_and_enter_chooses_it(page):
     page.wait_for_selector("#suggest-ride-destination [role=option]:has-text('Walchebrücke')")
     destination.press("ArrowDown")
     destination.press("Enter")
-    # Both ends chosen: the search starts by itself, for the places that were named.
+    # Both ends chosen: that Enter chose the place, and started no search.
+    assert destination.input_value() == "Zürich HB, Zürich"
+    page.wait_for_timeout(300)
+    assert search.asked == []
+    # Enter again, with nothing highlighted, is the Search button: for the places that were named.
+    destination.press("Enter")
     page.wait_for_selector("#ride-results:not([hidden])")
     page.wait_for_function("lastResults !== null")
     path, asked = search.asked[0]

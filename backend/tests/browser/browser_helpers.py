@@ -30,13 +30,13 @@ def open_ride_page(page, lang="en"):
     """The search page, once it has started: the visitor is known (nobody
     here) and the page is shown."""
     page.goto(f"/?lang={lang}#/ride", wait_until="networkidle")
-    page.wait_for_function("document.getElementById('page-ride').classList.contains('active') && typeof searchSoon === 'function'")
+    page.wait_for_function("document.getElementById('page-ride').classList.contains('active') && typeof startSearch === 'function'")
 
 
-def set_trip(page, origin, destination, when=None, kind="depart"):
+def set_trip(page, origin, destination, when=None, kind="depart", search=True):
     """Both ends of a trip and, with `when` ("2026-12-10T10:00"), its time,
-    as choosing them in the form does, without the place search's requests.
-    The search starts by itself."""
+    as choosing them in the form does, without the place search's requests,
+    and the search the Search button starts (`search=False`: the form only)."""
     page.evaluate(
         """([origin, destination, when, kind]) => {
           document.getElementById("ride-time-kind").value = kind;
@@ -51,6 +51,13 @@ def set_trip(page, origin, destination, when=None, kind="depart"):
         }""",
         [origin, destination, when, kind],
     )
+    if search:
+        press_search(page)
+
+
+def press_search(page):
+    """The Search button, as a visitor presses it."""
+    page.click("#ride-search")
 
 
 def ticket_days(page) -> list[str]:

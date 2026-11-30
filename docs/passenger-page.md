@@ -2,10 +2,10 @@
 
 "Find a ride" (`#/ride`) is one card with two fields, From and To, straight on the page, above a
 centred column of results. On a wide screen (980 px and more) the card is one bar, wider than the
-column: From, To and when, in a row. There is no search button and no map on the page. Under the
+column: From, To, when and the Search button, in a row. There is no map on the page. Under the
 title, one sentence says what the service is, for someone who sees it for the first time ("Get a
 seat with a driver going your way, combined with public transport when needed."); it makes way for
-the results as soon as a search shows them. The code is
+the results of the first search and doesn't come back between two searches. The code is
 [frontend/passenger.js](../frontend/passenger.js) and
 [frontend/styles/passenger.css](../frontend/styles/passenger.css), on top of the search and the
 map in [frontend/app.js](../frontend/app.js).
@@ -33,21 +33,38 @@ of what is typed, returning places or things to do).
 
 ## Searching
 
-The search starts by itself as soon as both ends are set, and again when one of them or the time
-changes (`searchSoon` in `passenger.js`). It is for now, rounded up to five minutes, unless the
-passenger chose a time that is still ahead; the time shows with the results (on a wide screen it
-is in the bar from the start), where it can be changed. Next to it, "Leave at" can be turned into "Arrive by" (see
-[Search limits](search-limits.md)); without a time chosen, that searches for arriving in an hour.
+**A search starts when the passenger asks for one:** the "Search" button, or Enter anywhere in
+the form (`startSearch` in `passenger.js`). Filling the form in starts none. A search is three
+requests to the server, which asks the roads and the timetable for the drives it looks at; started
+by every change, a trip with its date, hour and minutes was four or five of them, and the
+passenger wanted the last one only. The button is under the form, as wide as it; on a wide screen
+it ends the bar, and where the bar is at its narrowest (980 to 1099 px) it is a magnifying glass,
+so that the places keep their room.
+
+- Enter on a place highlighted in a field's list chooses that place, as before; Enter again is the
+  search. A key held down is one search.
+- With an end of the trip missing, the page says which ("Choose where you're going.") and puts the
+  cursor in its field. Words typed in a field without choosing a place count as missing: the search
+  would be for the place chosen before.
+- Three things start a search without the button, each one the continuation of a search the
+  passenger asked for: the page that comes back with [the trip it remembers](#the-last-trip-is-remembered)
+  (a reload, the tab of the emailed sign-in link), signing in while results show (the drivers'
+  names come with it), and a click that asks for a request's search ("See the drives" in the inbox,
+  a ride request under the form).
+
+The search is for now, rounded up to five minutes, unless the passenger chose a time that is still
+ahead. The time shows once both ends are set, to be chosen before the search (on a wide screen it
+is in the bar from the start). Next to it, "Leave at" can be turned into "Arrive by" (see
+[Search limits](search-limits.md)); without a time chosen, that is for arriving in an hour.
 A search opened from a ride request keeps the request's time and what it stands for. Only the
 latest search's answer is shown.
 
-**The results go the moment the form changes**, not when the new search starts (a moment later:
-changing the hour, then the minutes, is one search). From then on the page says "Searching…"
-(`resultsSearching` in `app.js`): what was found is for another trip or another day, and so are
-its links and buttons. A "Tickets on SBB" link left there would open SBB for the day that was in
-the form before, and "Request a seat" would ask for that day's drive. An answer of the search
-before that arrives after the change isn't shown either. If the page is left before the new
-search starts, it starts when the page shows again.
+**The results go the moment the form changes** (`formChanged` in `passenger.js`): a place, the
+date, the hour, the minutes, "Leave at" or "Arrive by", the swap. What was found is for another
+trip or another day, and so are its links and buttons. A "Tickets on SBB" link left there would
+open SBB for the day that was in the form before, and "Request a seat" would ask for that day's
+drive. An answer of the search before that arrives after the change isn't shown either. The page
+then shows the form alone, until the passenger searches.
 
 The date's calendar offers no day that has passed, here and in the driver's form (`noPastDates` in
 `app.js`): the field's earliest date is today, and a date typed before today becomes today when
@@ -145,7 +162,7 @@ lead to the sign-in page. The recent places, bookings and ride requests are a si
 When a search starts, its start, destination, "Leave at" or "Arrive by" and the time (when the
 passenger chose one) are kept in the browser's local storage (`rideandrail.trip`), on the device
 only, for 24 hours. The search page that shows with empty fields takes the trip back and searches
-again: after a reload, on the next visit that day, and in the tab the emailed sign-in link opens,
+it again, once: after a reload, on the next visit that day, and in the tab the emailed sign-in link opens,
 where the rides then show with what a signed-in user sees. Signing out, deleting the account or a
 session that has ended clear the page and forget the trip (a shared computer doesn't show the last
 person's search). A time that has passed isn't restored: the search is for now. The

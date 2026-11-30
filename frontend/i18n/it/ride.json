@@ -19,6 +19,7 @@
   "ride.recentPlace": "Ricerca recente",
   "ride.requestsLoadFailed": "Impossibile caricare le sue richieste: {error}",
   "ride.requestsTitle": "Le sue richieste di passaggio",
+  "ride.search": "Cerca",
   "ride.searching": "Ricerca in corso…",
   "ride.swap": "Invertire partenza e destinazione",
   "ride.timeKind": "Partenza o arrivo",
