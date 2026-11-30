@@ -7,8 +7,9 @@
 # Let's Encrypt certificates and redirects HTTP to HTTPS.
 # domain_name = "rideandrail.ch"
 
-# Email address for site-down alerts; leave unset for no monitoring. AWS sends
-# a confirmation link to it first, which must be clicked.
+# Email address for the alerts (the site is down, an outside service keeps
+# failing); leave unset for no monitoring. AWS sends a confirmation link to it
+# first, which must be clicked.
 # alert_email = "you@example.ch"
 
 # Sign-in emails go out through Amazon SES from <this>@<domain_name> (email.tf).

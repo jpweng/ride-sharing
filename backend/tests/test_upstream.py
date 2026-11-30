@@ -478,3 +478,33 @@ def test_the_doc_names_every_service():
     for service in (upstream.SES, upstream.S3):
         assert f"`{service}`" in doc, service
     assert "(docs/outside-services.md)" in (ROOT / "README.md").read_text()
+
+
+def test_every_service_has_its_alarm():
+    # infra/upstream_alarms.tf: one alarm per service, counted the way the
+    # service is asked.
+    terraform = (ROOT / "infra" / "upstream_alarms.tf").read_text()
+    listed = terraform.split("upstream_services = {")[1].split("}")[0]
+    alarms = dict(re.findall(r"^\s*([a-z0-9_]+)\s*=\s*\"([a-z]+)\"$", listed, re.M))
+    expected = {check.service: "checked" if check.every == 1 else "hourly" for check in upstream.CHECKS}
+    expected |= {upstream.SES: "traffic", upstream.S3: "traffic"}
+    assert alarms == expected
+    assert next(c.every for c in upstream.CHECKS if c.service == upstream.OJP) * upstream.CHECK_INTERVAL_S == 3600
+    # The filter's phrase is the start of a failure's line.
+    assert 'pattern = "\\"upstream_failure service=${each.key} source=\\""' in terraform
+    assert upstream_line(upstream.PHOTON).startswith("upstream_failure service=photon source=")
+    # Five-minute periods for the five-minute checks.
+    assert f"checked = {{ period = {upstream.CHECK_INTERVAL_S}," in terraform
+
+
+def upstream_line(service: str) -> str:
+    records = []
+    handler = logging.Handler()
+    handler.emit = records.append
+    upstream.logger.addHandler(handler)
+    try:
+        upstream.forget()
+        upstream.failed(service, status=503)
+    finally:
+        upstream.logger.removeHandler(handler)
+    return records[0].getMessage()

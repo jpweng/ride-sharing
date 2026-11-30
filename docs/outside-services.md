@@ -22,7 +22,8 @@ upstream_failure service=ses source=traffic status=400 error=AccountSuspendedExc
   were left out since the line before.
 
 In production the log goes to CloudWatch Logs (the `app` stream of the log group, see
-[Deploying to AWS](deploying-to-aws.md)). Nothing sends an alert on these lines yet.
+[Deploying to AWS](deploying-to-aws.md)), where an alarm per service counts these lines and sends
+an email: see [Alerts](#alerts).
 
 ## What counts as a failure
 
@@ -79,6 +80,31 @@ a photo every five minutes would be the only way to ask.
 tests and a developer's machine ask nothing. Production sets it to `on` (`deploy/compose.yaml`);
 the optional repo variable `UPSTREAM_CHECKS=off` stops them at the next deploy. The site's own
 calls are recorded either way.
+
+## Alerts
+
+With `alert_email` set in `infra/terraform.tfvars`, each service has a CloudWatch alarm
+([infra/upstream_alarms.tf](../infra/upstream_alarms.tf)): a metric filter counts the service's
+lines in the app's log, and the alarm emails that address, through the same topic as the site-down
+alarm. The email's subject names the alarm, `ride-sharing-upstream-<service>`.
+
+| Services | The alarm goes off when | And back |
+|---|---|---|
+| the ones checked every five minutes | 3 of the last 4 five-minute periods have a failure: about 15 minutes after the service went down | an email when 2 of the last 4 periods are without one |
+| `ojp`, checked once an hour | 2 of the last 3 hours have a failure | an email when 2 of the last 3 hours are without one |
+| `ses`, `s3`, no check | a 15-minute period has a failure: the site sends few emails and stores few photos, so each failure is told | no email: the alarm turns back by itself after 15 minutes, which says nothing |
+
+A single failed call or check sends nothing for the checked services: outside services have short
+hiccups. The alarms count the site's own failed calls and the failed checks alike.
+
+What they can't tell:
+
+- The site itself being down: nothing is logged then, so every alarm says "OK". That is the
+  site-down alarm's business (see [Deploying to AWS](deploying-to-aws.md)).
+- The checks not running (`UPSTREAM_CHECKS=off`): the alarms then only see the site's own calls.
+
+Adding a service: its name in `backend/upstream.py`, its line in `local.upstream_services`
+(`infra/upstream_alarms.tf`), then `terraform apply`. A test keeps the two lists the same.
 
 ## Not watched
 
