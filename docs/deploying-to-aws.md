@@ -23,7 +23,7 @@ The SQLite database lives on a separate EBS volume mounted at `/data`, with dail
 the server has a fixed Elastic IP that accepts only ports 80/443, and you get a shell through SSM
 Session Manager. Expect roughly $18/month: the instance (~$12.60), the IPv4 address (~$3.65), the
 disks and snapshots (~$1), the DNS zone ($0.50), the routing images in ECR (~$0.15), and the
-uptime alarm ($0.10). The domain itself is billed by Hostpoint. The routing data is built on
+alarms ($0.10 each: the uptime alarm and one per [outside service](outside-services.md)). The domain itself is billed by Hostpoint. The routing data is built on
 GitHub's free arm64 runners (public repository).
 
 Pushes to `main` are tested, built and deployed by
@@ -135,6 +135,9 @@ Notes:
   AWS first sends a confirmation link, which must be clicked. Route 53 health checks aren't used
   because their alarms must live in us-east-1, which the AWS project can't use. See
   [infra/monitoring.tf](../infra/monitoring.tf).
+- **Outside-service alerts:** the same address is emailed when a service the site depends on
+  (public transport, address search, the map, sign-in, email...) keeps failing, by one alarm per
+  service on the app's log. See [Outside services](outside-services.md).
 - **Shell:** EC2 console → the `ride-sharing` instance → *Connect* → *Session Manager*. Then run
   `sudo -i; cd /opt/ride-sharing; docker compose ps` (or `logs`).
 - **OS patches:** Ubuntu installs security updates automatically through unattended-upgrades. Changes

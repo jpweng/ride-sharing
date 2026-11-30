@@ -17,7 +17,7 @@ variable "domain_name" {
 }
 
 variable "alert_email" {
-  description = "Email address for site-down alerts (monitoring.tf). Empty: no monitoring. AWS first emails a confirmation link that must be clicked."
+  description = "Email address for the alerts: the site is down (monitoring.tf), an outside service keeps failing (upstream_alarms.tf). Empty: no monitoring. AWS first emails a confirmation link that must be clicked."
   type        = string
   default     = ""
 }
