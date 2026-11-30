@@ -7,12 +7,10 @@
   `approximate: true` because the tariff distance is estimated (below). Fare networks' zone
   tickets, route prices and saver tickets differ. When the T601 changes (usually each December),
   update `T601_RATES_RP_PER_KM` and `T601_EDITION`.
-- **With `OJP_API_KEY` set** (a key from the [opentransportdata.swiss](https://opentransportdata.swiss)
-  API manager): the public-transport option of a search gets the real fare between its two
-  stations, from an OJP 2.0 trip request and the (beta) OJPFare service, cached per station pair
-  for a day. `OJP_FARE_API_KEY` overrides the key for the fare service, `OJP_TRIP_URL` and
-  `OJP_FARE_URL` the endpoints. Any error or timeout falls back to the distance tariff. The
-  deployed app doesn't pass this variable yet ([deploy/compose.yaml](../deploy/compose.yaml)).
+- **With `OJP_API_KEY` set** (a key from [opentransportdata.swiss](https://opentransportdata.swiss)):
+  a public transport connection gets the price the ticket shops' own system gives for it, on
+  mountain lines too. Switched off until the key is there: see
+  [Switching on the real prices](#switching-on-the-real-prices).
 
 Ride prices are capped with the distance tariff of the distance ridden, so every listed drive and
 match is priced without a network call.
@@ -52,5 +50,63 @@ There the tariff's table gives a third to a half of what the ticket costs, which
 figure. The page then says "Ticket, 2nd class: price on SBB's site" where the price would be, and
 each connection keeps its "Tickets on SBB" link. A combined trip with such a leg shows the ride's
 price alone, "without the train ticket". A line missing from the list keeps its low estimate; a
-line there by mistake only loses it. With `OJP_API_KEY` set, the real fare is given on these lines
-too.
+line there by mistake only loses it. With `OJP_API_KEY` set, the service's price is given on these
+lines too.
+
+## The real prices
+
+With a key, the price of a connection comes from opentransportdata.swiss: an OJP 2.0 trip request
+between the connection's two stations, then an OJPFare request for that trip, 2nd class, an adult
+without a travelcard. OJPFare is backed by NOVA, the system Swiss tickets are sold from.
+
+- **Which ticket:** the ordinary one ("Streckenbillett", product 125), else the cheapest single
+  ticket of a fare network. Saver tickets and day passes are passed over: the service adds a
+  discounted day pass to long trips (product 2361), which its documentation says to filter.
+- **Still "about":** `source` is `ojp` and `approximate` stays `true`. The service is a beta that
+  answers from a test system, and says its prices aren't binding.
+- **A search never waits for it.** A price that isn't known yet is asked for in the background.
+  The public transport option takes it if it is there within 1.5 seconds (`OJP_WAIT_S`); a
+  combined trip's leg doesn't wait at all. Otherwise the search shows the distance tariff (or no
+  price, on a mountain line), and the price is there for the next search: kept for a day per pair
+  of stations, a failure for ten minutes.
+- **The requests are counted.** The service is free of charge below 50 requests a minute and
+  20,000 a day for a key, and billed above. A price is two requests. No more than 30 a minute and
+  10,000 a day go out (`OJP_MAX_PER_MINUTE`, `OJP_MAX_PER_DAY`); past that, no price is asked for
+  until the minute or the day is over. The count is the server's own, started again when it
+  restarts.
+- **After 5 failures in a row** the service is left alone for a quarter of an hour
+  (`OJP_PAUSE_AFTER_FAILURES`, `OJP_PAUSE_S`). Any error, timeout or unexpected answer gives the
+  distance tariff.
+- **What is sent:** the two stations (their numbers and names) and the time of the connection.
+  Nothing about who is searching. The privacy notice names the service.
+
+### Switching on the real prices
+
+1. Register on <https://api-manager.opentransportdata.swiss/> and create a key (a token) there.
+   The limits page lists OJP 2.0 and OJPFare under the same key.
+2. Try it, from a checkout of the repository, with the key typed in the terminal:
+
+   ```bash
+   OJP_API_KEY=<the key> uv run python backend/admin.py check-fares
+   ```
+
+   It asks for four trips (eight requests) and prints each one's price next to the distance
+   tariff, with every ticket the answer held. Expect a price close to the tariff for Lausanne →
+   Genève, and one well above it for Visp → Zermatt and Scuol-Tarasp → Müstair (SBB sold the
+   latter at CHF 37.60 on 29 November 2026, issue #94). "4 of 4 trips priced." means the site can
+   use it. A refusal (HTTP 403) on the second request of a trip
+   only: the price service wants a key of its own, set as `OJP_FARE_API_KEY` next to the first.
+3. Set it for the site, then deploy (run "Test and deploy" again, or merge anything):
+
+   ```bash
+   gh secret set OJP_API_KEY   # asks for the value
+   ```
+
+4. Search Scuol-Tarasp → Müstair on the site, twice a few seconds apart: the second time, "Public
+   transport" shows a price where it said "price on SBB's site". On the server,
+   `docker compose exec app python backend/admin.py check-fares` asks the same four trips with
+   the site's own key.
+
+To switch it off again: `gh secret delete OJP_API_KEY`, and deploy.
+
+`OJP_TRIP_URL` and `OJP_FARE_URL` override the two addresses (not passed in production).
