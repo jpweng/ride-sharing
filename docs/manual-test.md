@@ -137,7 +137,8 @@ Still signed out in browser A. Searching is public: everything here must work wi
 - [ ] **2.12** Under the rides, find the line "Public transport", for example "3 connections ·
   12:27 → 13:32 · 1 h 05 min". Click it. **Expect:** the two stations, "Ticket, 2nd class: about
   CHF N (half fare about CHF N)", and a row per connection: times, duration, transfers, lines and
-  who runs them. No operator logo.
+  who runs them. No operator logo. For a trip on a mountain line (Visp → Zermatt, Scuol-Tarasp →
+  Müstair), in place of the amounts: "Ticket, 2nd class: price on SBB's site".
 - [ ] **2.13** Click "Tickets on SBB". **Expect:** sbb.ch opens in a new tab, in the page's
   language, with that connection.
 

@@ -133,7 +133,7 @@ function combinedCard(m, origin, destination) {
   const transitStep = (leg) => (leg ? tripStep(TRANSIT_ICON, leg.connection.departure, leg.connection.arrival,
     `${esc(t("combined.transitTo", { place: leg.to_station }))}
     <span class="combined-gap">${esc(connectionLength(leg.connection))} · ${esc(connectionLines(leg.connection))}</span>
-    <span class="combined-gap">${leg.fare ? `${esc(fareText(leg.fare))} ` : ""}${ticketsLink(leg.connection)}</span>`,
+    <span class="combined-gap">${esc(fareText(leg.fare))} ${ticketsLink(leg.connection)}</span>`,
   ) : "");
 
   // On the card: who drives the passenger and to where, in the trip's order,

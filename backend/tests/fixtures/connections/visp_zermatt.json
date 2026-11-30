@@ -1,0 +1,125 @@
+{
+ "connections": [
+  {
+   "from": {
+    "station": {
+     "id": "8501605",
+     "name": "Visp",
+     "coordinate": {
+      "type": "WGS84",
+      "x": 46.294026,
+      "y": 7.881468
+     }
+    },
+    "departure": "2026-12-11T10:11:00+0100",
+    "arrival": null
+   },
+   "to": {
+    "station": {
+     "id": "8501689",
+     "name": "Zermatt",
+     "coordinate": {
+      "type": "WGS84",
+      "x": 46.024,
+      "y": 7.747835
+     }
+    },
+    "departure": null,
+    "arrival": "2026-12-11T11:17:00+0100"
+   },
+   "duration": "00d01:06:00",
+   "transfers": 0,
+   "sections": [
+    {
+     "journey": {
+      "category": "R",
+      "number": "41",
+      "operator": "MGB-bvz",
+      "passList": [
+       {
+        "station": {
+         "name": "Visp",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.294026,
+          "y": 7.881468
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Stalden-Saas",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.231977,
+          "y": 7.870751
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Kalpetran",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.214072,
+          "y": 7.836965
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "St. Niklaus VS",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.177341,
+          "y": 7.802084
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Herbriggen",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.132146,
+          "y": 7.791636
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Randa",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.099933,
+          "y": 7.781459
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Täsch",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.067458,
+          "y": 7.774506
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Zermatt",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.024,
+          "y": 7.747835
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

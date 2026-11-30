@@ -26,7 +26,9 @@ passenger and driver settle between themselves, until [payments](docs/payments.m
 on. See
 [backend/pricing.py](backend/pricing.py) for the rules and [backend/fares.py](backend/fares.py) for
 the train fares: the official national distance tariff (T601), or the real fare from
-opentransportdata.swiss when `OJP_API_KEY` is set (see [Train fares](docs/train-fares.md)).
+opentransportdata.swiss when `OJP_API_KEY` is set (see [Train fares](docs/train-fares.md)). A
+public transport connection on a mountain line or a long bus line, which the tariff says nothing
+reliable about, comes without a price and with its link to SBB.
 
 **Booking:** a passenger asks for seats on a drive, from a search result,
 with a short message; the driver accepts or declines, and either can cancel afterwards. Accepting

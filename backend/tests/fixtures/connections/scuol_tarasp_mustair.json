@@ -1,0 +1,390 @@
+{
+ "connections": [
+  {
+   "from": {
+    "station": {
+     "id": "8509268",
+     "name": "Scuol-Tarasp",
+     "coordinate": {
+      "type": "WGS84",
+      "x": 46.793802,
+      "y": 10.286806
+     }
+    },
+    "departure": "2026-12-11T10:33:00+0100",
+    "arrival": null
+   },
+   "to": {
+    "station": {
+     "id": "8509798",
+     "name": "Müstair, posta",
+     "coordinate": {
+      "type": "WGS84",
+      "x": 46.626154,
+      "y": 10.44596
+     }
+    },
+    "departure": null,
+    "arrival": "2026-12-11T12:36:00+0100"
+   },
+   "duration": "00d02:03:00",
+   "transfers": 1,
+   "sections": [
+    {
+     "journey": {
+      "category": "R",
+      "number": "15",
+      "operator": "RhB",
+      "passList": [
+       {
+        "station": {
+         "name": "Scuol-Tarasp",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.793802,
+          "y": 10.286806
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Ftan Baraigla",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.787725,
+          "y": 10.257979
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Ardez",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.773558,
+          "y": 10.200963
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Guarda",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.771522,
+          "y": 10.150487
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Lavin",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.76962,
+          "y": 10.111015
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Sagliains",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.764827,
+          "y": 10.103056
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Susch",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.752057,
+          "y": 10.079457
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Zernez",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.697836,
+          "y": 10.090075
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "journey": null,
+     "walk": {
+      "duration": 120
+     }
+    },
+    {
+     "journey": {
+      "category": "B",
+      "number": "811",
+      "operator": "PAG",
+      "passList": [
+       {
+        "station": {
+         "name": "Zernez, staziun",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.698071,
+          "y": 10.090048
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Zernez, Center Parc Naziunal",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.698508,
+          "y": 10.096669
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Laschadura",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.692199,
+          "y": 10.134838
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Ova Spin",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.678752,
+          "y": 10.16044
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Champlönch P1",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.679831,
+          "y": 10.166593
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Vallun Chafuol P3",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.662769,
+          "y": 10.170762
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Punt la Drossa P4",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.654137,
+          "y": 10.190021
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Il Fuorn P6",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.664057,
+          "y": 10.210296
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Stabelchod P8",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.660913,
+          "y": 10.229601
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Buffalora P10",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.648322,
+          "y": 10.266809
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Süsom Givè (Passhöhe)",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.639275,
+          "y": 10.293489
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Tschierv, spv. Minschuns",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.635525,
+          "y": 10.308087
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Tschierv, Süsom Tschierv",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.629393,
+          "y": 10.325802
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Tschierv, Biosfera",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.626802,
+          "y": 10.335019
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Tschierv, plaz",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.62534,
+          "y": 10.340166
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Tschierv, Orasom",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.622681,
+          "y": 10.345816
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Fuldera, Daint",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.610704,
+          "y": 10.369792
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Fuldera, cumün",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.608205,
+          "y": 10.372631
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Fuldera, Furom",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.606249,
+          "y": 10.380042
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Valchava, cumün",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.600355,
+          "y": 10.406605
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Sta. Maria Val Müstair, scoula",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.600509,
+          "y": 10.41858
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Sta. Maria Val Müstair, cumün",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.602138,
+          "y": 10.425021
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Sta. Maria Val Müstair, Sielva",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.606563,
+          "y": 10.432055
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Müstair, Somvih",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.62046,
+          "y": 10.445619
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Müstair, posta",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.626154,
+          "y": 10.44596
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
