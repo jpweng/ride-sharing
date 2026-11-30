@@ -9,6 +9,7 @@ import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 import requests
@@ -405,7 +406,7 @@ def test_every_check_passes_while_the_services_answer(lines, monkeypatch, everyt
     services = Services(monkeypatch)
     assert upstream.run_checks(0) == []
     assert lines() == []
-    hosts = {url.split("/")[2] for _, url, _ in services.asked}
+    hosts = {urlsplit(url).netloc for _, url, _ in services.asked}
     assert hosts == {
         "transport.opendata.ch", "api.opentransportdata.swiss", "api3.geo.admin.ch", "photon.komoot.io",
         "nominatim.openstreetmap.org", "tile.openstreetmap.org", "unpkg.com", "www.googleapis.com",
@@ -414,7 +415,7 @@ def test_every_check_passes_while_the_services_answer(lines, monkeypatch, everyt
     # Fixed questions, with a time limit; nothing of a visitor's goes out.
     assert all(kw.get("timeout") for _, _, kw in services.asked)
     # The map library isn't downloaded every five minutes.
-    assert [method for method, url, _ in services.asked if "unpkg.com" in url] == ["HEAD"]
+    assert [method for method, url, _ in services.asked if urlsplit(url).hostname == "unpkg.com"] == ["HEAD"]
 
 
 @pytest.mark.parametrize("broken, service", [
@@ -443,7 +444,9 @@ def test_a_check_asks_openstreetmap_saying_who_it_is(monkeypatch):
     services = Services(monkeypatch)
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://rideandrail.example")
     upstream.run_checks(0)
-    agents = {kw["headers"]["User-Agent"] for _, url, kw in services.asked if "openstreetmap.org" in url}
+    agents = {kw["headers"]["User-Agent"] for _, url, kw in services.asked
+              if urlsplit(url).hostname in ("nominatim.openstreetmap.org", "tile.openstreetmap.org")}
+    assert len(agents) == 1 and len(services.asked) > 2
     assert agents == {"ride-sharing-upstream-check (https://rideandrail.example)"}
 
 
@@ -453,7 +456,8 @@ def test_the_checked_addresses_are_the_ones_the_pages_use():
     assert f'"{upstream.GEOADMIN_URL}"' in app_js
     assert f'"{upstream.PHOTON_URL}"' in app_js
     assert upstream.NOMINATIM_STATUS_URL.rsplit("/", 1)[0] + "/reverse" in app_js
-    assert "tile.openstreetmap.org/{z}/{x}/{y}.png" in app_js and "tile.openstreetmap.org" in upstream.OSM_TILE_URL
+    assert "tile.openstreetmap.org/{z}/{x}/{y}.png" in app_js
+    assert urlsplit(upstream.OSM_TILE_URL).hostname == "tile.openstreetmap.org"
     assert f'src="{upstream.LEAFLET_URL}"' in index
 
 
