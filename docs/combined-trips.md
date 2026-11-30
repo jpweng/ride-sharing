@@ -142,9 +142,10 @@ throttles one that asks the same question every few seconds.
 match (`pickup`, `dropoff`, `ride_km`, the prices of the part ridden, `bookable`), with:
 
 - `shape`: `ride_then_transit`, `transit_then_ride` or `transit_ride_transit`;
-- `transit`: `{from_station, to_station, connection, fare}`, the connection as in `transit_option`;
-  `fare` is that connection's, `null` on a line that isn't priced by its distance
-  ([Train fares](train-fares.md));
+- `transit`: `{from_station, to_station, connection, fare, fare_pending}`, the connection as in
+  `transit_option`; `fare` is that connection's, `null` on a line that isn't priced by its distance;
+  `fare_pending` is a key while the price is still being asked for, and the page loads it
+  ([Train fares](train-fares.md#a-price-that-is-still-loading));
 - `change`: `{name, lat, lon}`, the stop where the passenger changes;
 - for `transit_ride_transit`, instead of those two: `transit_before` and `transit_after` (each as
   `transit`), `change_before` and `change_after` (the stops where the passenger gets in and out);
@@ -168,7 +169,8 @@ trip, as on a drive's card ([The passenger page](passenger-page.md)): when it st
 long it takes, and what it costs, the ride's seat and the tickets of its public transport legs
 together (2nd class, full fare, "≈" when a fare is an estimate). Under it, to compare: what the
 train alone costs for the whole trip ("train alone ≈ CHF 75.00", the search's
-`transit_alone_fare`); when that isn't known, the two amounts the price is made of. Without a
+`transit_alone_fare`); when that isn't known, the two amounts the price is made of. While a ticket's price is
+loading, a small wheel and "Loading the price…" are where the total will be. Without a
 ticket's price there is no total: the line reads "CHF 3.50 + ticket", the ride's price, and under
 it "the train ticket isn't included". (The ride's price alone, as it was before, read as the whole
 trip's next to another card's "≈ CHF 125.20".) Under that line, when the trip

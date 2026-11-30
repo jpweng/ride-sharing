@@ -64,6 +64,8 @@ reliable fares, so there are two sources:
      - any error, timeout or unexpected answer falls back to the distance
        tariff.
 """
+import hashlib
+import json
 import logging
 import math
 import os
@@ -646,19 +648,15 @@ def fare_in_parts(from_station: dict, to_station: dict, legs: list[dict], wait_s
     what a ticket for the whole trip costs, and labelled approximate like
     every price here.
     """
-    runs = [(by_distance, list(run)) for by_distance, run in groupby(legs, key=priced_by_distance)]
-    if len(runs) < 2:
-        return None  # one part: the whole trip, which has no price
-    ends = [from_station, *(run[-1].get("to_station") for _, run in runs[:-1]), to_station]
-    if not all(end and end.get("id") for end in ends):
+    parts = _parts(from_station, to_station, legs)
+    if not parts:
         return None
-    parts = list(zip(ends, ends[1:]))
     if wait_s:
-        for a, b in parts:  # asked for together, then waited for
+        for _, _, a, b in parts:  # asked for together, then waited for
             _ojp_full(a, b, 0)
     deadline = time.monotonic() + (wait_s or 0)
     total = 0.0
-    for (by_distance, run), (a, b) in zip(runs, parts):
+    for by_distance, run, a, b in parts:
         full, _ = _ojp_full(a, b, None if wait_s is None else max(0.0, deadline - time.monotonic()))
         if full is None:
             estimate = estimate_for_legs(run)[1] if by_distance else None
@@ -667,6 +665,26 @@ def fare_in_parts(from_station: dict, to_station: dict, legs: list[dict], wait_s
             full = estimate["full_chf"]
         total += full
     return _fare(round(total, 2), "parts", True)
+
+
+def _parts(from_station: dict, to_station: dict, legs: list[dict]) -> list[tuple[bool, list[dict], dict, dict]]:
+    """A connection's parts for fare_in_parts: (priced by its distance, its
+    legs, from which station, to which). Empty for a connection that is one
+    part (the whole trip, which has no price) or whose legs don't say where
+    they end."""
+    runs = [(by_distance, list(run)) for by_distance, run in groupby(legs, key=priced_by_distance)]
+    if len(runs) < 2:
+        return []
+    ends = [from_station, *(run[-1].get("to_station") for _, run in runs[:-1]), to_station]
+    if not all(end and end.get("id") for end in ends):
+        return []
+    return [(by_distance, run, a, b) for (by_distance, run), a, b in zip(runs, ends, ends[1:])]
+
+
+def _being_asked(from_station: dict, to_station: dict) -> bool:
+    """Whether the service is being asked for that pair's price right now."""
+    with _cache_lock:
+        return (str(from_station.get("id")), str(to_station.get("id"))) in _asking
 
 
 def clear_cache() -> None:
@@ -682,6 +700,7 @@ def clear_cache() -> None:
     with _cache_lock:
         _cache.clear()
         _asking.clear()
+        _pending.clear()
     _allowance = _Allowance(OJP_MAX_PER_MINUTE, OJP_MAX_PER_DAY)
     _pause = _Pause(OJP_PAUSE_AFTER_FAILURES, OJP_PAUSE_S)
 
@@ -721,17 +740,84 @@ def fare_for_connection(from_station: dict, to_station: dict, connection: dict, 
     the two stations, as fare_between_stations. `when_iso`, the time of the
     connection, changes nothing: a ticket costs the same all day.
     """
-    if not from_station or not to_station:
+    return connection_fare(from_station, to_station, connection, wait_s)[0]
+
+
+# The connections whose price a search gave as still being asked for: what
+# GET /api/fares/{key} needs to give it once it is known, kept for the
+# time a page may ask.
+PENDING_KEPT_S = 15 * 60
+PENDING_MAX_ENTRIES = 2000
+_pending: dict[str, tuple[float, dict, dict, list[dict]]] = {}
+
+
+def _keep_pending(from_station: dict, to_station: dict, legs: list[dict]) -> str:
+    """The key under which a connection is kept for pending_fare: the same
+    for the same connection, so two trips with the same leg ask once."""
+    what = json.dumps([from_station.get("id"), to_station.get("id"), legs], sort_keys=True, default=str)
+    key = hashlib.sha256(what.encode()).hexdigest()[:20]
+    now = time.monotonic()
+    with _cache_lock:
+        if len(_pending) >= PENDING_MAX_ENTRIES:
+            for old in [k for k, entry in _pending.items() if entry[0] <= now] or list(_pending)[: len(_pending) // 2]:
+                _pending.pop(old, None)
+        _pending[key] = (now + PENDING_KEPT_S, from_station, to_station, legs)
+    return key
+
+
+def priced(from_station: dict, to_station: dict, connection: dict, wait_s: float | None = OJP_WAIT_S) -> dict:
+    """A connection's price as a search gives it: {"fare", "fare_pending"}.
+    "fare_pending" is None, or, while the price is still being asked for
+    (connection_fare), the key to ask GET /api/fares/{key} with: the page
+    then shows that the price is loading, and "fare" is only what an older
+    page shows meanwhile."""
+    fare, pending = connection_fare(from_station, to_station, connection, wait_s)
+    legs = (connection or {}).get("legs") or []
+    return {"fare": fare, "fare_pending": _keep_pending(from_station, to_station, legs) if pending else None}
+
+
+def pending_fare(key: str, wait_s: float) -> tuple[dict | None, bool] | None:
+    """The price of a connection given as pending under `key`, waited for up
+    to `wait_s`: (the fare, whether it is still being asked for), as
+    connection_fare. None for a key that isn't known (any more)."""
+    with _cache_lock:
+        kept = _pending.get(key)
+    if not kept or kept[0] <= time.monotonic():
         return None
+    _, from_station, to_station, legs = kept
+    return connection_fare(from_station, to_station, {"legs": legs}, wait_s)
+
+
+def connection_fare(from_station: dict, to_station: dict, connection: dict,
+                    wait_s: float | None = OJP_WAIT_S) -> tuple[dict | None, bool]:
+    """
+    fare_for_connection's price, and whether it is **still being asked
+    for**: the service hasn't answered yet, for the whole trip or for one of
+    its parts (fare_in_parts), so the price may be another in a moment. The
+    price given meanwhile is what there is without the answer (the distance
+    tariff, or none). A page shows that the price is loading and asks again
+    (GET /api/fares/{key}, routes/fares.py), instead of showing a figure that
+    changes at the next search. Not pending: a price from the service, its
+    answer without one, a failure, no key, or too many requests for now.
+    `wait_s` is for all of it: the parts are waited for until the same moment.
+    """
+    if not from_station or not to_station:
+        return None, False
+    deadline = time.monotonic() + (wait_s or 0)
     full, answered = _ojp_full(from_station, to_station, wait_s)
     if full is not None:
-        return _fare(full, "ojp", True)  # not a binding price: the service says so itself
+        return _fare(full, "ojp", True), False  # not a binding price: the service says so itself
+    pending = _being_asked(from_station, to_station)
     legs = (connection or {}).get("legs") or []
     known, fare = estimate_for_legs(legs)
     if known and fare is None:
         # No estimate, and no ordinary ticket from the service for the whole
         # trip: the tickets of its parts. They are asked for once the service
         # has answered for the whole trip; until then, only if already known.
-        return fare_in_parts(from_station, to_station, legs, wait_s if answered else None)
-    return fare if known else _straight_line_fare(from_station, to_station)
+        left = None if wait_s is None or not answered else max(0.0, deadline - time.monotonic())
+        fare = fare_in_parts(from_station, to_station, legs, left)
+        if answered:
+            pending = any(_being_asked(a, b) for _, _, a, b in _parts(from_station, to_station, legs))
+        return fare, pending
+    return (fare if known else _straight_line_fare(from_station, to_station)), pending
 

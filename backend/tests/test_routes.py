@@ -53,6 +53,7 @@ API_ROUTES = {
     ("post", "/api/match"),
     ("post", "/api/match/transit"),
     ("post", "/api/match/combined"),
+    ("get", "/api/fares/{key}"),
     ("get", "/api/ride_requests"),
     ("post", "/api/requests"),
     ("get", "/api/requests"),

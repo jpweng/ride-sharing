@@ -26,8 +26,10 @@ function quickerThanTransit(minutes) {
 // What the whole trip costs: the ride's seat and the tickets of its public
 // transport legs (2nd class, full fare; the details give the half fare).
 // `total`: the amount, or null without a ticket's price. `parts`: the two
-// amounts it is made of ("ride CHF 4 + train ≈ CHF 20").
+// amounts it is made of ("ride CHF 4 + train ≈ CHF 20"). `loading`: a
+// ticket's price is still being asked for (fares.js), so there is no total yet.
 function combinedCost(m, legs) {
+  if (legs.some((leg) => leg.fare_pending)) return { loading: true };
   const fares = legs.map((leg) => leg.fare);
   if (typeof m.price_chf !== "number" || !fares.every((fare) => fare && typeof fare.full_chf === "number")) return null;
   const train = fares.reduce((sum, fare) => sum + fare.full_chf, 0);
@@ -46,8 +48,13 @@ function combinedCost(m, legs) {
 // ticket isn't included.
 function combinedPrice(m, cost) {
   if (typeof m.price_chf !== "number") return "";
+  // Still loading: no figure that would be another in a moment.
+  if (cost && cost.loading) {
+    return `<span class="trip-price"><span class="trip-amount">${FARE_SPINNER}</span><span class="trip-price-note"><span>${esc(t("price.loading"))}</span></span></span>`;
+  }
   if (!cost) return tripPrice(t("price.amountPlusTicket", { price: fmtChf(m.price_chf) }), t("price.withoutTicket"));
-  const alone = m.transit_alone_fare;
+  // While that price is still loading (fares.js), what the amount is made of.
+  const alone = m.transit_alone_pending ? null : m.transit_alone_fare;
   if (!alone || typeof alone.full_chf !== "number") return tripPrice(cost.total, cost.parts);
   return tripPrice(cost.total, t(alone.approximate ? "price.trainAloneApprox" : "price.trainAlone", { price: fmtChf(alone.full_chf) }));
 }
@@ -104,7 +111,7 @@ function combinedCard(m, origin, destination) {
   const transitStep = (leg) => (leg ? tripStep(TRANSIT_ICON, leg.connection.departure, leg.connection.arrival,
     `${esc(t("combined.transitTo", { place: leg.to_station }))}
     <span class="combined-gap">${esc(connectionLength(leg.connection))} · ${esc(connectionLines(leg.connection))}</span>
-    <span class="combined-gap">${esc(fareText(leg.fare))} ${ticketsLink(leg.connection)}</span>`,
+    <span class="combined-gap"><span class="leg-fare">${fareHtml(leg)}</span> ${ticketsLink(leg.connection)}</span>`,
   ) : "");
 
   // On the card: who drives the passenger and to where, in the trip's order,
@@ -130,6 +137,14 @@ function combinedCard(m, origin, destination) {
     </div>
   `;
   cardExtras("combined", m, card);
+  // A ticket's price that was loading has arrived (fares.js): the card's
+  // total and that leg's line, in place. The card stays as it is, open or not.
+  const showFares = () => {
+    const price = card.querySelector(".trip-line .trip-price");
+    if (price) price.outerHTML = combinedPrice(m, combinedCost(m, legs));
+    card.querySelectorAll(".leg-fare").forEach((line, i) => (line.innerHTML = fareHtml(legs[i])));
+  };
+  legs.forEach((leg) => (leg.showFare = showFares));
 
   const details = card.querySelector(".match-details");
   const profile = card.querySelector(":scope > .profile-link-box");

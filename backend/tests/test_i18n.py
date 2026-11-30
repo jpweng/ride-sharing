@@ -29,6 +29,7 @@ UNCHECKED_SCRIPTS = {
     "sw.js",  # the service worker shows no text (its error code is checked below)
     "payment_texts.js",  # shows or hides texts written in the pages themselves
     "ios_app.js",  # hides texts written in the pages themselves
+    "fares.js",  # loads prices that app.js and combined.js show, with their texts
 }
 PAGES = sorted(path.name for path in FRONTEND.glob("*.html"))
 # Pages translated as whole texts, one <article lang="xx" data-i18n-block> per language.
