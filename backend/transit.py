@@ -488,5 +488,5 @@ def transit_option_for_trip(
         "from_station": origin_station["name"],
         "to_station": dest_station["name"],
         "connections": connections,
-        "fare": fares.fare_for_connection(origin_station, dest_station, connections[0], when_iso),
+        **fares.priced(origin_station, dest_station, connections[0]),
     }

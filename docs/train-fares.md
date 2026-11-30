@@ -82,9 +82,9 @@ SBB).
 - **A search never waits for it.** A price that isn't known yet is asked for in the background.
   The public transport option takes it if it is there within 2 seconds (`OJP_WAIT_S`; the
   service takes about 1.5); a
-  combined trip's leg doesn't wait at all. Otherwise the search shows the distance tariff (or no
-  price, on a mountain line), and the price is there for the next search: kept for a day per pair
-  of stations, a failure for ten minutes.
+  combined trip's leg doesn't wait at all. Otherwise the search marks the price as pending, and
+  the page loads it by itself: [A price that is still loading](#a-price-that-is-still-loading).
+  A price is kept for a day per pair of stations, a failure for ten minutes.
 - **The requests are counted.** The service is free of charge below 50 requests a minute and
   20,000 a day for a key, and billed above. A price is two requests. No more than 30 a minute and
   10,000 a day go out (`OJP_MAX_PER_MINUTE`, `OJP_MAX_PER_DAY`); past that, no price is asked for
@@ -116,9 +116,40 @@ without an ordinary ticket, is priced as **the sum of its parts' tickets** (`far
 - `source` is `parts`, and the price is "about", like every price here: the tickets of two parts
   cost at least what one ticket for the whole trip does.
 - The parts are asked for once the service has answered for the whole trip, in the background
-  like every price: two more lookups (four requests) for such a connection, kept for a day. A
-  combined trip's leg, which never waits, has its price on the third search at the latest. When
-  the service fails, nothing more is asked.
+  like every price: two more lookups (four requests) for such a connection, kept for a day.
+  Until they are known the price is pending (below): the page shows that it is loading, never a
+  sum of what happens to be known. When the service fails, nothing more is asked.
+
+### A price that is still loading
+
+A price the service hadn't given yet used to arrive for the next search only. With a Search
+button, people search once: they saw the distance tariff, or "+ ticket", and never the price. And
+a trip priced in parts showed "CHF 3.50", then "≈ CHF 102", then "≈ CHF 123" over three searches.
+
+So a search says when a price is **pending**, and the page loads it:
+
+- **`fare_pending`**, next to every `fare` a search gives (`fares.priced`: the public transport
+  option, each public transport leg of a combined trip): `null`, or a key while the service is
+  still being asked, for the whole trip or for one of its parts. `fare` is then what there is
+  without the answer (the distance tariff, or `null`), for a page that doesn't know the key. A
+  combined trip also has `transit_alone_pending`, the option's key, while the price it compares
+  its total with is pending. Not pending: a price from the service, its answer without one, a
+  failure, no API key, or too many requests for now.
+- **`GET /api/fares/{key}`** ([backend/routes/fares.py](../backend/routes/fares.py)), public like
+  the search: `{"known": true, "fare": ..., "pending": ...}`. The server waits for the service up
+  to 6 seconds (`FARE_ANSWER_WAIT_S`), the whole trip and then its parts within the same wait;
+  `pending: true` says it still hasn't answered. A key the server doesn't know answers
+  `{"known": false, "fare": null, "pending": false}`: keys are kept a quarter of an hour, in
+  memory, and a restart forgets them. A key that isn't one (20 hexadecimal characters) is a 422.
+  Only a search gives keys, so nothing is asked of the price service here that a search didn't
+  already ask: no new way to use up its allowance.
+- **The page** ([frontend/fares.js](../frontend/fares.js)) shows a small wheel and "Loading the
+  price…" where the price will be: on a combined trip's first line in place of the total, on its
+  leg's line in the details, and on the public transport option's. When a part of a search
+  arrives it asks for each pending key once (two trips often share a leg), at most twice
+  (`FARE_TRIES`), and puts the price in place: the card stays as it is, open or not. After that,
+  or when the server doesn't know the key or can't be reached, the card shows what there is: the
+  price the search gave, or "+ ticket". A price that arrives after another search isn't shown.
 
 ### Switching on the real prices
 

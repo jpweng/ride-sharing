@@ -91,5 +91,6 @@ and back.
 | `test_browser_asked_time.py` | reads the cards: a trip that leaves before the time asked for says so, and counts the walk to the car | #70 |
 | `test_browser_place_fields.py` | chooses From and To by keyboard: the highlighted place is named to a screen reader, Enter chooses it | #69 |
 | `test_browser_drive_walk.py` | reads a drive's card: it starts when they leave for the pickup and ends when they are there, with the walks as steps | |
+| `test_browser_price_loading.py` | reads a card whose ticket price the server is still asking for: "Loading the price…", then the price in place, the card still open; what shows when the price never comes | |
 | `test_browser_ticket_price.py` | reads what a ticket costs: the estimate, or "price on SBB's site" on a line the tariff says nothing about | #94 |
 | `test_browser_place_search.py` | types a place while one of the two place services is slow, down or never answers: the list shows what the other one found, and adds the late places at their rank; the lines that answer the typed words best come first | |
