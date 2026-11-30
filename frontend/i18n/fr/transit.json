@@ -1,6 +1,7 @@
 {
   "transit.fare": "Billet 2e classe : CHF {full} (demi-tarif CHF {half})",
   "transit.fareApprox": "Billet 2e classe : environ CHF {full} (demi-tarif environ CHF {half})",
+  "transit.fareOnSbb": "Billet 2e classe : prix sur le site des CFF",
   "transit.summary.one": "{count} liaison · {departure} → {arrival} · {duration}",
   "transit.summary.other": "{count} liaisons · {departure} → {arrival} · {duration}",
   "transit.tickets": "Billets CFF",

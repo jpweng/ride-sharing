@@ -1836,10 +1836,14 @@ function renderTransitOption(transit) {
 // The train ticket's price, 2nd class (see fares.py): from the SBB price
 // service when the server has a key, else estimated from the distance.
 function renderFare(fare) {
-  return fare ? `<div class="pt-fare">${esc(fareText(fare))}</div>` : "";
+  return `<div class="pt-fare">${esc(fareText(fare))}</div>`;
 }
 
+// What a ticket costs, or where to find that: there is no price for a
+// connection that isn't priced by its distance (a mountain line, a long bus
+// line: fares.py), and each connection has its link to SBB.
 function fareText(fare) {
+  if (!fare) return t("transit.fareOnSbb");
   const key = fare.approximate ? "transit.fareApprox" : "transit.fare";
   return t(key, { full: fmtChf(fare.full_chf), half: fmtChf(fare.half_chf) });
 }

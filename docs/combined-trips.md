@@ -132,6 +132,8 @@ match (`pickup`, `dropoff`, `ride_km`, the prices of the part ridden, `bookable`
 
 - `shape`: `ride_then_transit`, `transit_then_ride` or `transit_ride_transit`;
 - `transit`: `{from_station, to_station, connection, fare}`, the connection as in `transit_option`;
+  `fare` is that connection's, `null` on a line that isn't priced by its distance
+  ([Train fares](train-fares.md));
 - `change`: `{name, lat, lon}`, the stop where the passenger changes;
 - for `transit_ride_transit`, instead of those two: `transit_before` and `transit_after` (each as
   `transit`), `change_before` and `change_after` (the stops where the passenger gets in and out);

@@ -1,6 +1,7 @@
 {
   "transit.fare": "Ticket, 2nd class: CHF {full} (half fare CHF {half})",
   "transit.fareApprox": "Ticket, 2nd class: about CHF {full} (half fare about CHF {half})",
+  "transit.fareOnSbb": "Ticket, 2nd class: price on SBB's site",
   "transit.summary.one": "{count} connection · {departure} → {arrival} · {duration}",
   "transit.summary.other": "{count} connections · {departure} → {arrival} · {duration}",
   "transit.tickets": "Tickets on SBB",

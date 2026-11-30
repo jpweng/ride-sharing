@@ -1,0 +1,164 @@
+{
+ "connections": [
+  {
+   "from": {
+    "station": {
+     "id": "8501200",
+     "name": "Vevey",
+     "coordinate": {
+      "type": "WGS84",
+      "x": 46.463004,
+      "y": 6.843447
+     }
+    },
+    "departure": "2026-12-11T10:14:00+0100",
+    "arrival": null
+   },
+   "to": {
+    "station": {
+     "id": "8503000",
+     "name": "Zürich HB",
+     "coordinate": {
+      "type": "WGS84",
+      "x": 47.378176,
+      "y": 8.540212
+     }
+    },
+    "departure": null,
+    "arrival": "2026-12-11T12:56:00+0100"
+   },
+   "duration": "00d02:42:00",
+   "transfers": 1,
+   "sections": [
+    {
+     "journey": {
+      "category": "RE",
+      "number": "33",
+      "operator": "SBB",
+      "passList": [
+       {
+        "station": {
+         "name": "Vevey",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.463004,
+          "y": 6.843447
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Lausanne",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.516793,
+          "y": 6.629091
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "journey": {
+      "category": "IC",
+      "number": "5",
+      "operator": "SBB",
+      "passList": [
+       {
+        "station": {
+         "name": "Lausanne",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.516793,
+          "y": 6.629091
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Renens VD",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.537041,
+          "y": 6.578938
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Yverdon-les-Bains",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.781543,
+          "y": 6.640948
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Neuchâtel",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.996728,
+          "y": 6.935704
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Biel/Bienne",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.132895,
+          "y": 7.24291
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Solothurn",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.20419,
+          "y": 7.542686
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Olten",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.351934,
+          "y": 7.907699
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Aarau",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.391362,
+          "y": 8.051277
+         }
+        }
+       },
+       {
+        "station": {
+         "name": "Zürich HB",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.378176,
+          "y": 8.540212
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
