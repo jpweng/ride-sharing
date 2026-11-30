@@ -499,7 +499,7 @@ def _leg(candidate: dict, stop: dict, end_station: dict, connections: list[dict]
         starts, arrives = _naive(best["departure"]), part["dropoff"]["time"]
     return {
         "from_station": stations[0]["name"], "to_station": stations[1]["name"], "stop": stop,
-        "connection": best, "fare": fares.fare_between_stations(stations[0], stations[1], best["departure"]),
+        "connection": best, "fare": fares.fare_for_connection(stations[0], stations[1], best, best["departure"]),
         "starts": starts, "arrives": arrives,
     }
 

@@ -343,6 +343,22 @@ def get_connections(
         return []
 
 
+def _leg_km(journey: dict) -> tuple[float | None, float | None]:
+    """How far a leg goes, in km: along the stops it calls at, and in a
+    straight line between its two ends. (None, None) without their
+    coordinates. For the fare of the connection (fares.fare_for_connection)."""
+    points = []
+    for stop in journey.get("passList") or []:
+        coordinate = (stop.get("station") or {}).get("coordinate") or {}
+        lat, lon = coordinate.get("x"), coordinate.get("y")
+        if isinstance(lat, (int, float)) and isinstance(lon, (int, float)):
+            points.append((lat, lon))
+    if len(points) < 2:
+        return None, None
+    path = sum(matching.haversine_km(*a, *b) for a, b in zip(points, points[1:]))
+    return round(path, 1), round(matching.haversine_km(*points[0], *points[-1]), 1)
+
+
 def _simplified(connections: list, limit: int) -> list[dict]:
     """The API's connections as get_connections() gives them."""
     simplified = []
@@ -357,6 +373,7 @@ def _simplified(connections: list, limit: int) -> list[dict]:
                     "category": j.get("category"),
                     "number": j.get("number"),
                     "operator": operators.operator_info(j.get("operator")),
+                    **dict(zip(("path_km", "straight_km"), _leg_km(j))),
                 }
                 for j in journeys
             ]
@@ -436,8 +453,10 @@ def transit_option_for_trip(
     that leaves last first: best_first_to_arrive_by). origin_place /
     destination_place are the town names when the user picked a town rather
     than an address (see resolve_station).
-    The result's `fare` is the train fare between the two stations
-    (fares.py: from OJP when configured, else the distance tariff).
+    The result's `fare` is the ticket's price for the first connection, the
+    one to take (fares.fare_for_connection: from OJP when configured, else
+    the distance tariff along the connection; None when that has no
+    reliable basis, on a mountain line for instance).
     Returns None if station lookup or connection search fails (e.g. no
     network access to transport.opendata.ch).
     """
@@ -456,5 +475,5 @@ def transit_option_for_trip(
         "from_station": origin_station["name"],
         "to_station": dest_station["name"],
         "connections": connections,
-        "fare": fares.fare_between_stations(origin_station, dest_station, when_iso),
+        "fare": fares.fare_for_connection(origin_station, dest_station, connections[0], when_iso),
     }

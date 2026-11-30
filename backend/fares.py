@@ -27,8 +27,16 @@ reliable fares, so there are two sources:
        (TARIFF_KM_PER_ROAD_KM = 1). Between Swiss towns, rail and road
        distances are usually close: both follow the valleys. Mountain lines
        (with surcharged tariff km) and lake detours cost more by train;
-     - between two stations with no road route at hand, the straight-line
-       distance times TARIFF_KM_PER_STRAIGHT_KM;
+     - for a public transport connection, the distance along the stops
+       each of its legs calls at (fare_for_connection): the way it really
+       goes, which over a pass or through a junction is several times the
+       straight line between its two ends. No price at all when a leg is on
+       a line that isn't priced by its distance (priced_by_distance: a
+       mountain or tourist railway, a cableway, a boat, a long bus line):
+       there the tariff's table gives a third of the real price, and the
+       passenger is better sent to the ticket shop;
+     - between two stations without a connection's legs at hand, the
+       straight-line distance times TARIFF_KM_PER_STRAIGHT_KM;
      - some trips are priced otherwise: fare networks (Tarifverbünde, e.g.
        ZVV, Mobilis, Libero) sell zone tickets inside their area, and a few
        main lines have their own route prices. Saver tickets can be cheaper.
@@ -94,6 +102,39 @@ T601_MIN_HALF_FARE_CHF = 2.20
 # Tariff km from the distances we have (see the module docstring).
 TARIFF_KM_PER_ROAD_KM = 1.0
 TARIFF_KM_PER_STRAIGHT_KM = 1.25
+# Along the stops a leg calls at: the track bends a little more between them.
+TARIFF_KM_PER_PATH_KM = 1.05
+
+# Lines that aren't priced by their distance: their operators count more
+# tariff km than the line is long (mountain surcharges), or sell at prices of
+# their own. The distance tariff gives a fraction of what a ticket costs
+# there (Visp - Zermatt: CHF 14 for a CHF 38 ticket), so a connection with
+# such a leg gets no estimate. A line missing here keeps its low estimate; a
+# line here by mistake only loses it.
+# Operators, by transport.opendata.ch's code (operators.base_code, upper case).
+OWN_PRICE_OPERATORS = frozenset({
+    "RHB",   # Rhätische Bahn
+    "MGB",   # Matterhorn Gotthard Bahn
+    "GGB",   # Gornergrat
+    "ZB",    # Zentralbahn (Brünig, Engelberg)
+    "MOB",   # Montreux - Berner Oberland
+    "BOB",   # Berner Oberland-Bahnen
+    "WAB",   # Wengernalpbahn
+    "JB",    # Jungfraubahn
+    "BLM",   # Lauterbrunnen - Mürren
+    "SPB",   # Schynige Platte
+    "BRB",   # Brienz Rothorn
+    "PB",    # Pilatus
+    "RB",    # Rigi
+    "FART",  # Centovalli
+})
+# What a leg is, by the timetable's category: cableways (gondola, cable car,
+# chairlift), funiculars, boats, tourist trains and express buses.
+OWN_PRICE_CATEGORIES = frozenset({"GB", "PB", "SL", "FUN", "BAT", "PE", "GEX", "BEX", "EXB"})
+# A bus that goes this far is a regional line, in the mountains more often
+# than not, with surcharged tariff km (Zernez - Müstair over the Ofenpass).
+BUS_CATEGORIES = frozenset({"B", "BN", "NFB", "KB", "BUS"})
+LONG_BUS_KM = 20.0
 
 
 def _round_up(chf: float, step: float) -> float:
@@ -153,6 +194,44 @@ def fare_for_straight_km(straight_km: float) -> dict:
     """Approximate train fare between two points `straight_km` apart."""
     tariff_km = max(straight_km, 0.1) * TARIFF_KM_PER_STRAIGHT_KM
     return _fare(t601_full_fare_chf(tariff_km), "t601", True, tariff_km)
+
+
+def priced_by_distance(leg: dict) -> bool:
+    """Whether the distance tariff says anything about a leg of a connection
+    ({category, operator, path_km}, as transit.py gives them): not on a line
+    with prices of its own (OWN_PRICE_OPERATORS, OWN_PRICE_CATEGORIES), nor
+    on a long bus line (LONG_BUS_KM)."""
+    category = (leg.get("category") or "").upper()
+    operator = ((leg.get("operator") or {}).get("code") or "").upper()
+    if category in OWN_PRICE_CATEGORIES or operator in OWN_PRICE_OPERATORS:
+        return False
+    return not (category in BUS_CATEGORIES and (leg.get("path_km") or 0.0) >= LONG_BUS_KM)
+
+
+def _leg_tariff_km(leg: dict) -> float | None:
+    """Tariff km of a leg, from how far it goes: along its stops, and at
+    least what the straight line between its ends gives (a train that calls
+    nowhere in between has only that). None without its distances."""
+    path_km, straight_km = leg.get("path_km"), leg.get("straight_km")
+    if path_km is None or straight_km is None:
+        return None
+    return max(path_km * TARIFF_KM_PER_PATH_KM, straight_km * TARIFF_KM_PER_STRAIGHT_KM)
+
+
+def estimate_for_legs(legs: list[dict]) -> tuple[bool, dict | None]:
+    """The distance tariff for a connection's legs: (True, the fare), or
+    (True, None) when a leg isn't priced by its distance, so there is no
+    estimate to give. (False, None) when the legs don't say how far they go:
+    the caller has only the two stations then."""
+    if not legs:
+        return False, None
+    if not all(priced_by_distance(leg) for leg in legs):
+        return True, None
+    tariff_kms = [_leg_tariff_km(leg) for leg in legs]
+    if any(km is None for km in tariff_kms):
+        return False, None
+    tariff_km = sum(tariff_kms)
+    return True, _fare(t601_full_fare_chf(tariff_km), "t601", True, tariff_km)
 
 
 # ---------------------------------------------------------------------
@@ -332,13 +411,41 @@ def fare_between_stations(from_station: dict, to_station: dict, when_iso: str | 
     """
     if not from_station or not to_station:
         return None
+    return _ojp_fare(from_station, to_station, when_iso) or _straight_line_fare(from_station, to_station)
+
+
+def _ojp_fare(from_station: dict, to_station: dict, when_iso: str | None) -> dict | None:
     if _api_key() and from_station.get("id") and to_station.get("id"):
         full = _cached_ojp_full_fare(from_station["id"], to_station["id"], when_iso)
         if full is not None:
             return _fare(full, "ojp", False)
+    return None
+
+
+def _straight_line_fare(from_station: dict, to_station: dict) -> dict | None:
     try:
         straight_km = matching.haversine_km(from_station["lat"], from_station["lon"], to_station["lat"], to_station["lon"])
     except (KeyError, TypeError):
         return None
     return fare_for_straight_km(straight_km)
+
+
+def fare_for_connection(from_station: dict, to_station: dict, connection: dict, when_iso: str | None = None) -> dict | None:
+    """
+    What a ticket costs for a connection between two stations (a connection
+    as transit.get_connections gives them): the real fare from OJP when
+    configured and it answers, else the distance tariff along the
+    connection's legs (estimate_for_legs). None when a leg isn't priced by
+    its distance: no figure is better than one three times too low, and the
+    connection's link opens the ticket shop. Without the legs' distances,
+    the tariff on the straight line between the two stations, as
+    fare_between_stations.
+    """
+    if not from_station or not to_station:
+        return None
+    real = _ojp_fare(from_station, to_station, when_iso)
+    if real:
+        return real
+    known, fare = estimate_for_legs((connection or {}).get("legs") or [])
+    return fare if known else _straight_line_fare(from_station, to_station)
 
