@@ -1629,17 +1629,75 @@ function tripStep(icon, from, to, html) {
   </div>`;
 }
 
+// The way between the passenger's own end of a trip and the car's, on foot:
+// the trip's times count it when the search gives it (a drive's "starts" and
+// "arrives", meeting_points.py; a ride with public transport's, combined.py:
+// an estimate, not a route). `kind`: "pickup" or "dropoff"; `point`: where
+// the car is; `minutes`: the walk; `own`: the passenger's start or destination.
+const WALK_ICON = '<svg class="pt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="1.6"/><path d="M13 8.5l-3 3.5 3 3v5.5M10 12l-.8 3.5L7 20.5M13 8.5l2.5 3 3 1M10 9.5l-3 1.5v3"/></svg>';
+
+// As a step of the details: when to leave (`ownTime`: the trip's start) or
+// when the passenger is there (the trip's end), about how long it takes,
+// how far the car passes, and a Google Maps directions link.
+function walkStep(kind, point, minutes, ownTime, own) {
+  if (!minutes) return "";
+  const [from, to] = kind === "pickup" ? [own, point] : [point, own];
+  const [starts, ends] = kind === "pickup" ? [ownTime, point.time] : [point.time, ownTime];
+  const url = `https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lon}&destination=${to.lat},${to.lon}&travelmode=walking`;
+  return tripStep(WALK_ICON, starts, ends,
+    `${esc(t(kind === "pickup" ? "combined.walkToPickup" : "combined.walkFromDropoff"))}
+    <span class="combined-gap">${esc(t("combined.walkAbout", { duration: fmtMinutes(minutes) }))} · ${esc(gapsText({ pickup: {}, dropoff: {}, [kind]: point }))}
+    <a class="directions-link" href="${esc(url)}" target="_blank" rel="noopener">${esc(t("match.directions"))}</a></span>`);
+}
+
+// On the card, beyond a short walk (FAR_GAP_KM): "20 min on foot to the
+// pickup (1.3 km)", so the trip's first time isn't taken for the car's.
+function walkNote(kind, point, minutes) {
+  if (!(point.gap_km > FAR_GAP_KM)) return "";
+  const key = kind === "pickup" ? "combined.pickupWalk" : "combined.dropoffWalk";
+  return `<div class="trip-gap">${esc(t(key, { duration: fmtMinutes(minutes), km: fmtNumber(point.gap_km) }))}</div>`;
+}
+
+// On a drive's card, what it says of an end of the trip that isn't at the
+// passenger's door (beyond FAR_GAP_KM): the walk the trip's times count
+// there, or the distance alone where that is no walk.
+function farEndsNote(m, trip) {
+  if (!trip.pickupWalk && !trip.dropoffWalk) return farGapsNote(m);
+  return (trip.pickupWalk ? walkNote("pickup", m.pickup, trip.pickupWalk) : farGapsNote({ pickup: m.pickup, dropoff: {} }))
+    + (trip.dropoffWalk ? walkNote("dropoff", m.dropoff, trip.dropoffWalk) : farGapsNote({ pickup: {}, dropoff: m.dropoff }));
+}
+
+// A drive for the whole trip as the passenger makes it: when they leave
+// and arrive, and the minutes on foot those times count at each end (0:
+// the car is there, or too far to walk to; the trip is then counted from
+// the car at that end). Without the search's "starts" and "arrives", the car's times.
+function ownTrip(m) {
+  const [starts, arrives] = [m.starts || m.pickup.time, m.arrives || m.dropoff.time];
+  return {
+    starts,
+    arrives,
+    pickupWalk: starts !== m.pickup.time ? m.pickup.walk_min : 0,
+    dropoffWalk: arrives !== m.dropoff.time && m.dropoff.onward ? m.dropoff.onward.walk_min : 0,
+  };
+}
+
 // In the details of a drive for the whole trip: the ride as a step, between
 // the stops near which the car picks the passenger up and drops them, by
 // their full names, and how far these are from their own start and
-// destination. Without a stop's name, those distances alone.
-function rideStepDetail(m) {
+// destination. Before and after it, the walks the trip's times count
+// (`trip`: ownTrip's), each a step of its own. Without a stop's name or a
+// walk, those distances alone.
+function rideStepDetail(m, trip, passengerOrigin, passengerDestination) {
   const [from, to] = [m.pickup.name, m.dropoff.name];
-  const gaps = gapsText(m);
-  if (!from && !to) return gaps ? `<div class="meta">${esc(gaps)}</div>` : "";
-  const byCar = from && to ? t("combined.carBetween", { from, to }) : t(from ? "combined.carFrom" : "combined.carTo", { place: from || to });
-  return `<div class="combined-steps">${tripStep(CAR_ICON, m.pickup.time, m.dropoff.time,
-    `${esc(byCar)}${gaps ? `<span class="combined-gap">${esc(gaps)}</span>` : ""}`)}</div>`;
+  // How far the car passes: said by the walk's own step where there is one.
+  const gaps = gapsText({ pickup: trip.pickupWalk ? {} : m.pickup, dropoff: trip.dropoffWalk ? {} : m.dropoff });
+  const walks = trip.pickupWalk || trip.dropoffWalk;
+  if (!from && !to && !walks) return gaps ? `<div class="meta">${esc(gaps)}</div>` : "";
+  const byCar = from && to ? t("combined.carBetween", { from, to })
+    : from || to ? t(from ? "combined.carFrom" : "combined.carTo", { place: from || to }) : t("match.byCar");
+  return `<div class="combined-steps">${walkStep("pickup", m.pickup, trip.pickupWalk, trip.starts, passengerOrigin)}${
+    tripStep(CAR_ICON, m.pickup.time, m.dropoff.time, `${esc(byCar)}${gaps ? `<span class="combined-gap">${esc(gaps)}</span>` : ""}`)}${
+    walkStep("dropoff", m.dropoff, trip.dropoffWalk, trip.arrives, passengerDestination)}</div>`;
 }
 
 function minutesBetween(startIso, endIso) {
@@ -1655,13 +1713,15 @@ function minutesBetween(startIso, endIso) {
 // passenger's own.
 const MAX_WALK_SHOWN_MIN = 60;
 
-function onwardLine(kind, point, passengerPoint, onward) {
+function onwardLine(kind, point, passengerPoint, onward, walkIsAStep = false) {
   if (!(kind === "pickup" ? point.walk_min : onward)) return "";
   const minutes = kind === "pickup"
     ? [["match.onwardWalk", point.walk_min]]
     : [["match.onwardWalk", onward.walk_min], ["match.onwardCar", onward.car_min], ["match.onwardTransit", onward.transit_min]];
-  // A walk of more than an hour isn't proposed: by car or public transport then.
-  const shown = minutes.filter(([key, min]) => min && !(key === "match.onwardWalk" && min > MAX_WALK_SHOWN_MIN));
+  // A walk of more than an hour isn't proposed: by car or public transport
+  // then. Nor one the details already give as a step, with its times.
+  const shown = minutes.filter(([key, min]) => min && !(key === "match.onwardWalk" && (walkIsAStep || min > MAX_WALK_SHOWN_MIN)));
+  if (walkIsAStep && !shown.length) return "";
   const [from, to] = kind === "pickup" ? [passengerPoint, point] : [point, passengerPoint];
   const url = "https://www.google.com/maps/dir/?api=1"
     + `&origin=${from.lat},${from.lon}&destination=${to.lat},${to.lon}`;
@@ -1780,18 +1840,20 @@ function renderMatches(matches, passengerOrigin, passengerDestination, limits = 
     card.className = "match-card clickable";
     const color = routeColors[idx % routeColors.length];
     card.style.borderLeftColor = color;
+    // The passenger's own trip: with the walk to the car and from it.
+    const trip = ownTrip(m);
     card.innerHTML = `
-      ${tripLine(m.pickup.time, m.dropoff.time, minutesBetween(m.pickup.time, m.dropoff.time), ridePrice(m))}
+      ${tripLine(trip.starts, trip.arrives, minutesBetween(trip.starts, trip.arrives), ridePrice(m))}
       ${tripHow([whoDrives(m, townsOf(m.pickup.name, m.dropoff.name))])}
-      ${farGapsNote(m)}
+      ${farEndsNote(m, trip)}
       ${m.wider ? `<span class="badge wider">${esc(t("match.wider"))}</span>` : ""}
       ${demoNote(m)}
       <div class="match-details" hidden>
-        ${rideStepDetail(m)}
+        ${rideStepDetail(m, trip, passengerOrigin, passengerDestination)}
         <div class="meta">${esc(m.origin_name)} → ${esc(m.destination_name)} · ${fmtTime(m.departure_time)} · ${esc(t("common.seats", { count: m.seats_available }))}</div>
-        ${onwardLine("pickup", m.pickup, passengerOrigin, null)}
-        ${onwardLine("dropoff", m.dropoff, passengerDestination, m.dropoff.onward)}
-        ${timeDiffBadge(m.time_diff_min)}
+        ${trip.pickupWalk ? "" : onwardLine("pickup", m.pickup, passengerOrigin, null)}
+        ${onwardLine("dropoff", m.dropoff, passengerDestination, m.dropoff.onward, !!trip.dropoffWalk)}
+        ${timeDiffBadge(ownTimeDiff(m, trip))}
         <span class="badge">${esc(t("match.rideKm", { km: fmtNumber(m.ride_km) }))}</span>
         ${renderTransitLeg("match.firstMile", m.first_mile_transit)}
         ${renderTransitLeg("match.lastMile", m.last_mile_transit)}
@@ -1843,6 +1905,16 @@ function renderMatches(matches, passengerOrigin, passengerDestination, limits = 
 }
 
 // How far the pickup is from the time the passenger asked for.
+// How far a drive is from the time asked for, in minutes, as the passenger
+// makes the trip: when they leave for a time to leave at, when they are
+// there for a time to arrive by (negative: before it). The car's own
+// (the search's "time_diff_min") without the search's time.
+function ownTimeDiff(m, trip) {
+  const asked = lastResults && lastResults.asked;
+  if (!asked || !asked.time) return m.time_diff_min;
+  return Math.round(minutesBetween(asked.time, asked.kind === "arrive" ? trip.arrives : trip.starts));
+}
+
 function timeDiffBadge(minutes) {
   if (Math.abs(minutes) < MINUTE_STEP) return `<span class="score">${esc(t("match.onTime"))}</span>`;
   const key = minutes > 0 ? "match.later" : "match.earlier";

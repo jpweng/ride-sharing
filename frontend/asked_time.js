@@ -29,12 +29,12 @@ function askedTimeNote(asked, starts, arrives) {
   return arrive ? t("asked.arrivesLater", words) : t("asked.leavesEarlier", words);
 }
 
-// On a drive for the whole trip (the car's pickup and drop-off) and on a
-// ride with public transport (the passenger's own start and arrival, the
-// walk to or from the car counted: combined.js).
+// On a drive for the whole trip and on a ride with public transport: by
+// the passenger's own start and arrival, the walk to or from the car
+// counted (app.js: ownTrip; combined.js).
 CARD_EXTRAS.push((kind, item, card) => {
   if (!["match", "combined"].includes(kind) || !lastResults) return;
-  const [starts, arrives] = kind === "combined" ? [item.starts, item.arrives] : [item.pickup.time, item.dropoff.time];
+  const [starts, arrives] = kind === "combined" ? [item.starts, item.arrives] : [ownTrip(item).starts, ownTrip(item).arrives];
   const note = askedTimeNote(lastResults.asked, starts, arrives);
   const line = card.querySelector(".trip-line");
   if (!note || !line) return;

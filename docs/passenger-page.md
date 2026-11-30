@@ -59,9 +59,13 @@ Asking drivers for a ride ("Ask drivers for this ride") needs a time at least 15
 
 ## Results
 
-A card starts with the passenger's trip, as a timetable shows a connection: when they get in and
-out ("07:30 → 09:05"), how long the ride takes, and at the right its price for a seat, with the
-train fare for the same distance under it. On a phone (400 px or less) the times and the price are
+A card starts with the passenger's trip, as a timetable shows a connection: when they leave and
+when they are there ("07:30 → 09:05"), how long that takes, and at the right its price for a seat,
+with the train fare for the same distance under it. Those times are the passenger's own, not the
+car's: the car seldom passes at their door, and the walk to the pickup and from the drop-off is
+part of the trip (the search's `starts`, `arrives` and `total_min`, see
+[Search limits](search-limits.md#names-and-the-way-on-for-each-match)). A car that
+passes at 16:15, 1.3 km from their start, makes a trip that starts at 15:55. On a phone (400 px or less) the times and the price are
 a little smaller, and a price that still doesn't fit next to the times goes under them, on the
 right, instead of the times running over it. A ride that leaves before the time they asked for
 says so under that line, with a clock, in a warning's colours: "Leaves 25 min before the time you
@@ -73,11 +77,15 @@ rating. Without a name (signed out): "A driver takes you from … to …". The p
 of the stops near which the car picks them up and drops them ("Zürich" for "Zürich,
 Bahnhofquai/HB"; the full names when both are in the same town). How far the car passes from
 their own start and destination is in the details; the card itself says it only beyond 1 km
-(`FAR_GAP_KM`), where the trip doesn't end at the door. A click opens the details: the ride as a
-step with its times, between the stops by their full names, with those distances; the drive's own
-route and departure,
-the way to the pickup and from the drop-off (see [Search limits](search-limits.md)), public
-transport legs, the driver's profile and "Show on map".
+(`FAR_GAP_KM`), where the trip doesn't end at the door: with the walk the trip's times count
+there ("20 min on foot to the pickup (1.3 km)"), or, too far to walk, the distance alone. A click
+opens the details: the trip's steps with their times, the walk to the pickup ("15:55 → 16:15, On
+foot to the pickup, about 20 min", with a link to the way on Google Maps), the ride between the
+stops by their full names ("By car" without them), and the walk from the drop-off; then the
+drive's own route and departure, the other ways on from the drop-off and, where an end is too far
+to walk to, the way there (see [Search limits](search-limits.md)), how far the trip is from the
+time asked for ("on time", "15 min earlier"), public transport legs, the driver's profile and
+"Show on map".
 
 Demo rides open their details and show on the map like any ride, but they can't be booked. Where
 a ride has its button, a demo ride's card says so, open or not: the "Demo" label and "A fictional

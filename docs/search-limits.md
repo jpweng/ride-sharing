@@ -24,8 +24,9 @@ The time is one of two things (`time_kind`, `matching.match_drive`):
   up to 4 hours either way.
 - **`arrive`**: when they want to be there. The drop-off is compared with it: never after it
   (times show to the minute), and up to 4 hours before; the latest arrival in time comes first. It
-  is the car's drop-off that is in time, not the passenger at their destination: the card says how
-  far the drop-off is from it and how long the rest takes (below). The public transport
+  is the car's drop-off that is in time, which decides whether a drive is found. The passenger is
+  at their destination a walk later: their card counts it, says so when that is after the time
+  they asked for, and comes after the others then (below). The public transport
   alternative is asked for connections that arrive by that time too, and starts with the one to
   take: the one that leaves last (`transit.best_first_to_arrive_by`). One that leaves before the
   quickest and takes over an hour longer is left out: for a village with a few buses a day, the
@@ -46,8 +47,9 @@ The results stay one list, at most 20: the best ones (closest in time and place)
 keep the time asked for come first**, the ones that leave before a time to leave at after them,
 each group with the best first (`search.kept_time_first`): for "Leave at 08:00", the drives at
 08:05 and 08:40, then those at 07:55 and 07:35. "Keeps the time" is what a card says nothing
-about (below): less than 5 minutes before the time (`ON_TIME_MIN`, the page's `MINUTE_STEP`).
-Which drives are in the list doesn't depend on it. Above them,
+about (below): less than 5 minutes before the time (`ON_TIME_MIN`, the page's `MINUTE_STEP`), by
+the passenger's own times: when they leave for the pickup, not when the car is there. Which
+drives are in the list doesn't depend on it. Above them,
 the page says when it looked further, and those drives carry a "further away" label. A drive
 found this way can be booked like any other: a [booking](booking.md) accepts the same 30 km
 (`bookings.MAX_GAP_KM`).
@@ -109,6 +111,13 @@ So a card can be read without the map, each match's `pickup` and `dropoff` carry
     longer times in hours and minutes.
   - `transit_min`: from the car's drop-off time to the arrival of the first connection of
     `last_mile_transit`; `null` when there is no such leg (no extra timetable call).
+- **`starts`, `arrives`, `total_min`**: the passenger's own trip (`meeting_points.with_own_times`).
+  It starts `pickup.walk_min` before the car's pickup and ends `dropoff.onward.walk_min` after its
+  drop-off, each walk counted up to an hour (`MAX_WALK_MIN`). Beyond, it is no walk: the trip is
+  counted from the car at that end, and the card says how far the car passes. The card's first
+  line shows these times, its note about the time asked for and the order of a search's drives
+  go by them, and its details give each walk as a step ("15:55 → 16:15, On foot to the pickup").
+  A [ride with public transport](combined-trips.md#the-trips-times) counts its walk the same way.
 
 The page also links the way from the start to the pickup and from the drop-off to the destination
 to Google Maps' plain URL scheme (`https://www.google.com/maps/dir/?api=1&origin=…&destination=…`,

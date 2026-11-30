@@ -133,9 +133,8 @@ MAX_SLOWER_BETWEEN = 1.5
 SLOWER_BETWEEN_GRACE_MIN = 30
 
 # Between the passenger's own end of the trip and the car's, on foot: counted
-# in the trip's times up to this (the page's MAX_WALK_SHOWN_MIN). Beyond, it
-# is no walk: the trip is counted from the car, and says how far that is.
-MAX_WALK_MIN = 60
+# in the trip's times up to this, as for a drive for the whole trip.
+MAX_WALK_MIN = meeting_points.MAX_WALK_MIN
 
 # "Leave at": the trip may start this much before the time asked for, not
 # more (nobody leaves an hour earlier than they said they could).
