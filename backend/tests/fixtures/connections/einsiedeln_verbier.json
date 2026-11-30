@@ -1,0 +1,396 @@
+{
+ "connections": [
+  {
+   "from": {
+    "station": {
+     "id": "8503283",
+     "name": "Einsiedeln",
+     "coordinate": {
+      "type": "WGS84",
+      "x": 47.128581,
+      "y": 8.744479
+     }
+    },
+    "departure": "2026-12-01T09:24:00+0100"
+   },
+   "to": {
+    "station": {
+     "id": "8530095",
+     "name": "Verbier (télécabine)",
+     "coordinate": {
+      "type": "WGS84",
+      "x": 46.093622,
+      "y": 7.233675
+     }
+    },
+    "arrival": "2026-12-01T14:32:00+0100"
+   },
+   "duration": "00d05:08:00",
+   "transfers": 5,
+   "sections": [
+    {
+     "journey": {
+      "category": "S",
+      "number": "13",
+      "operator": "SOB-sob",
+      "passList": [
+       {
+        "station": {
+         "id": "8503283",
+         "name": "Einsiedeln",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.128581,
+          "y": 8.744479
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8503284",
+         "name": "Biberbrugg",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.156382,
+          "y": 8.722713
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8503285",
+         "name": "Schindellegi-Feusisberg",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.176408,
+          "y": 8.709382
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8503286",
+         "name": "Samstagern",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.191549,
+          "y": 8.68599
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8503293",
+         "name": "Grüenfeld",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.198294,
+          "y": 8.687293
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8503287",
+         "name": "Burghalden",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.208676,
+          "y": 8.692719
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8503206",
+         "name": "Wädenswil",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.229304,
+          "y": 8.675219
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "journey": {
+      "category": "S",
+      "number": "25",
+      "operator": "SBB",
+      "passList": [
+       {
+        "station": {
+         "id": "8503206",
+         "name": "Wädenswil",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.229304,
+          "y": 8.675219
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8503000",
+         "name": "Zürich HB",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.378176,
+          "y": 8.540212
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "journey": {
+      "category": "IC",
+      "number": "1",
+      "operator": "SBB",
+      "passList": [
+       {
+        "station": {
+         "id": "8503000",
+         "name": "Zürich HB",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 47.378176,
+          "y": 8.540212
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8507000",
+         "name": "Bern",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.948831,
+          "y": 7.439129
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8504100",
+         "name": "Fribourg/Freiburg",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.803149,
+          "y": 7.151048
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501120",
+         "name": "Lausanne",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.516793,
+          "y": 6.629091
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "journey": {
+      "category": "IR",
+      "number": "90",
+      "operator": "SBB",
+      "passList": [
+       {
+        "station": {
+         "id": "8501120",
+         "name": "Lausanne",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.516793,
+          "y": 6.629091
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501200",
+         "name": "Vevey",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.463004,
+          "y": 6.843447
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501300",
+         "name": "Montreux",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.435883,
+          "y": 6.910443
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501400",
+         "name": "Aigle",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.316857,
+          "y": 6.963686
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501403",
+         "name": "St-Maurice",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.216372,
+          "y": 7.002044
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501500",
+         "name": "Martigny",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.105831,
+          "y": 7.07912
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "journey": {
+      "category": "R",
+      "number": "81",
+      "operator": "RA",
+      "passList": [
+       {
+        "station": {
+         "id": "8501500",
+         "name": "Martigny",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.105831,
+          "y": 7.07912
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501572",
+         "name": "Martigny-Bourg",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.093043,
+          "y": 7.069732
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501573",
+         "name": "Martigny-Croix",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.086707,
+          "y": 7.058503
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501575",
+         "name": "Bovernier",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.078694,
+          "y": 7.082156
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501576",
+         "name": "Sembrancher",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.076931,
+          "y": 7.145829
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501580",
+         "name": "Etiez",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.08295,
+          "y": 7.160579
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8501579",
+         "name": "Le Châble VS",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.079342,
+          "y": 7.214864
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "journey": {
+      "category": "GB",
+      "number": "000001",
+      "operator": "TV",
+      "passList": [
+       {
+        "station": {
+         "id": "8530676",
+         "name": "Le Châble TV",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.078644,
+          "y": 7.214622
+         }
+        }
+       },
+       {
+        "station": {
+         "id": "8530095",
+         "name": "Verbier (télécabine)",
+         "coordinate": {
+          "type": "WGS84",
+          "x": 46.093622,
+          "y": 7.233675
+         }
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

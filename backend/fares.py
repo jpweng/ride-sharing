@@ -71,6 +71,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from collections import deque
+from itertools import groupby
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import datetime, timedelta, timezone
@@ -196,7 +197,9 @@ def _fare(full_chf: float, source: str, approximate: bool, tariff_km: float | No
         "full_chf": full_chf,
         "half_chf": half_fare_chf(full_chf),
         "approximate": approximate,
-        "source": source,  # "t601": distance tariff, "ojp": opentransportdata.swiss
+        # "t601": distance tariff, "ojp": opentransportdata.swiss, "parts": the
+        # tickets of the trip's parts added up (fare_in_parts)
+        "source": source,
         "tariff_km": round(tariff_km, 1) if tariff_km is not None else None,
     }
 
@@ -301,7 +304,7 @@ OJP_SKIPPED_PRODUCTS = frozenset({"2361"})
 OJP_SKIPPED_NAMES = ("tageskarte", "spar")
 SWISS_TIME = ZoneInfo("Europe/Zurich")
 
-_cache: dict[tuple[str, str], tuple[float, dict | None]] = {}
+_cache: dict[tuple[str, str], tuple[float, float | None, bool]] = {}
 _cache_lock = threading.Lock()
 
 
@@ -553,12 +556,14 @@ def ask_ojp_full_fare(from_station: dict, to_station: dict) -> float | None:
     return parse_ojp_full_fare(delivery) if delivery is not None else None
 
 
-def _look_up(key: tuple[str, str], from_station: dict, to_station: dict) -> float | None:
+def _look_up(key: tuple[str, str], from_station: dict, to_station: dict) -> tuple[float | None, bool]:
     """In the background: asks for a price and keeps the answer, a failure
-    or no price more briefly."""
-    full = None
+    or no price more briefly. The price, and whether the service answered
+    (it may answer without a price the site shows: saver tickets only)."""
+    full, answered = None, False
     try:
         full = ask_ojp_full_fare(from_station, to_station)
+        answered = True
         _pause.record(True)
     except (requests.RequestException, ET.ParseError, ValueError, KeyError) as err:
         logger.warning("OJP fare %s -> %s failed: %s", key[0], key[1], err)
@@ -568,11 +573,11 @@ def _look_up(key: tuple[str, str], from_station: dict, to_station: dict) -> floa
         ttl = FARE_CACHE_TTL_S if full is not None else FARE_CACHE_FAILURE_TTL_S
         with _cache_lock:
             if len(_cache) >= FARE_CACHE_MAX_ENTRIES:
-                for old in [k for k, (expires, _) in _cache.items() if expires <= now] or list(_cache)[: len(_cache) // 2]:
+                for old in [k for k, entry in _cache.items() if entry[0] <= now] or list(_cache)[: len(_cache) // 2]:
                     _cache.pop(old, None)
-            _cache[key] = (now + ttl, full)
+            _cache[key] = (now + ttl, full, answered)
             _asking.pop(key, None)
-    return full
+    return full, answered
 
 
 def _asked_for(key: tuple[str, str], from_station: dict, to_station: dict) -> Future | None:
@@ -589,30 +594,79 @@ def _asked_for(key: tuple[str, str], from_station: dict, to_station: dict) -> Fu
         return _asking[key]
 
 
-def _ojp_fare(from_station: dict, to_station: dict, wait_s: float | None = OJP_WAIT_S) -> dict | None:
-    """The service's price between two stations when it is known, or comes
-    within `wait_s` of being asked for; None otherwise, and the lookup goes
-    on for the next time. `wait_s` None: only a price already known, nothing
-    is asked."""
+def _ojp_full(from_station: dict, to_station: dict, wait_s: float | None = OJP_WAIT_S) -> tuple[float | None, bool]:
+    """The service's full fare between two stations when it is known, or
+    comes within `wait_s` of being asked for, and whether the service has
+    answered: (None, True) is its answer without a price the site shows,
+    (None, False) no answer yet or a failure, and the lookup goes on for the
+    next time. `wait_s` None: only what is already known, nothing is asked."""
     if not (_api_key() and from_station.get("id") and to_station.get("id")):
-        return None
+        return None, False
     key = (str(from_station["id"]), str(to_station["id"]))
     with _cache_lock:
         hit = _cache.get(key)
     if hit and hit[0] > time.monotonic():
-        full = hit[1]
-    elif wait_s is None:
-        return None
-    else:
-        lookup = _asked_for(key, from_station, to_station)
-        if lookup is None:
-            return None
-        try:
-            full = lookup.result(timeout=wait_s)
-        except FutureTimeout:
-            return None
+        return hit[1], hit[2]
+    if wait_s is None:
+        return None, False
+    lookup = _asked_for(key, from_station, to_station)
+    if lookup is None:
+        return None, False
+    try:
+        return lookup.result(timeout=wait_s)
+    except FutureTimeout:
+        return None, False
+
+
+def _ojp_fare(from_station: dict, to_station: dict, wait_s: float | None = OJP_WAIT_S) -> dict | None:
+    """The service's price between two stations as a fare, when _ojp_full
+    has one."""
+    full, _ = _ojp_full(from_station, to_station, wait_s)
     # Not a binding price: the service says so itself.
     return _fare(full, "ojp", True) if full is not None else None
+
+
+def fare_in_parts(from_station: dict, to_station: dict, legs: list[dict], wait_s: float | None = OJP_WAIT_S) -> dict | None:
+    """
+    A connection's price as the sum of its parts' tickets, for a connection
+    with a leg that isn't priced by its distance (a cableway, a mountain
+    railway) when the service gives no ordinary ticket for the whole of it.
+    It gives one ticket per trip, the cheapest: where a saver ticket is on
+    sale for every departure asked, the ordinary one isn't in its answer
+    (Einsiedeln -> Verbier by the gondola, 1 December 2026: four departures,
+    four saver tickets, while Einsiedeln -> Le Châble and the gondola alone
+    each had their price).
+
+    The parts are the runs of legs priced the same way, each from where the
+    one before ended ("to_station" of its last leg, transit._simplified):
+    the trains to the valley station, then the cableway. A part's price is
+    the service's; without it, the distance tariff for a part priced by its
+    distance, and no price at all for the others: None then, as before.
+    None too when the legs don't say where they end. The sum is at least
+    what a ticket for the whole trip costs, and labelled approximate like
+    every price here.
+    """
+    runs = [(by_distance, list(run)) for by_distance, run in groupby(legs, key=priced_by_distance)]
+    if len(runs) < 2:
+        return None  # one part: the whole trip, which has no price
+    ends = [from_station, *(run[-1].get("to_station") for _, run in runs[:-1]), to_station]
+    if not all(end and end.get("id") for end in ends):
+        return None
+    parts = list(zip(ends, ends[1:]))
+    if wait_s:
+        for a, b in parts:  # asked for together, then waited for
+            _ojp_full(a, b, 0)
+    deadline = time.monotonic() + (wait_s or 0)
+    total = 0.0
+    for (by_distance, run), (a, b) in zip(runs, parts):
+        full, _ = _ojp_full(a, b, None if wait_s is None else max(0.0, deadline - time.monotonic()))
+        if full is None:
+            estimate = estimate_for_legs(run)[1] if by_distance else None
+            if not estimate:
+                return None
+            full = estimate["full_chf"]
+        total += full
+    return _fare(round(total, 2), "parts", True)
 
 
 def clear_cache() -> None:
@@ -662,15 +716,22 @@ def fare_for_connection(from_station: dict, to_station: dict, connection: dict, 
     distance tariff along the connection's legs (estimate_for_legs). None
     when a leg isn't priced by its distance: no figure is better than one
     three times too low, and the connection's link opens the ticket shop.
+    Unless the service prices such a connection in parts (fare_in_parts).
     Without the legs' distances, the tariff on the straight line between
     the two stations, as fare_between_stations. `when_iso`, the time of the
     connection, changes nothing: a ticket costs the same all day.
     """
     if not from_station or not to_station:
         return None
-    real = _ojp_fare(from_station, to_station, wait_s)
-    if real:
-        return real
-    known, fare = estimate_for_legs((connection or {}).get("legs") or [])
+    full, answered = _ojp_full(from_station, to_station, wait_s)
+    if full is not None:
+        return _fare(full, "ojp", True)  # not a binding price: the service says so itself
+    legs = (connection or {}).get("legs") or []
+    known, fare = estimate_for_legs(legs)
+    if known and fare is None:
+        # No estimate, and no ordinary ticket from the service for the whole
+        # trip: the tickets of its parts. They are asked for once the service
+        # has answered for the whole trip; until then, only if already known.
+        return fare_in_parts(from_station, to_station, legs, wait_s if answered else None)
     return fare if known else _straight_line_fare(from_station, to_station)
 

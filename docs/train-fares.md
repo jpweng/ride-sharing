@@ -49,7 +49,7 @@ A connection gets **no price** (`fare: null`) when one of its legs isn't priced 
 There the tariff's table gives a third to a half of what the ticket costs, which is worse than no
 figure. The page then says "Ticket, 2nd class: price on SBB's site" where the price would be, and
 each connection keeps its "Tickets on SBB" link. A combined trip with such a leg shows the ride's
-price alone, "without the train ticket". A line missing from the list keeps its low estimate; a
+price "+ ticket", and "the train ticket isn't included". A line missing from the list keeps its low estimate; a
 line there by mistake only loses it. With `OJP_API_KEY` set, the service's price is given on these
 lines too.
 
@@ -71,7 +71,8 @@ SBB).
   the price is asked for 8 departures from 06:00 on the next working day (`OJP_TRIPS_ASKED`,
   `price_check_time`), in one request: some of them have no saver ticket, and theirs is the
   price. Not the time of the search, then, which changes nothing to an ordinary ticket. Saver
-  tickets on all of them: no price from the service, and the distance tariff.
+  tickets on all of them: no price from the service, and the distance tariff, or
+  [the trip's parts](#a-connection-priced-in-parts) where the tariff says nothing.
 - **An adult at the full fare** is a traveller with an empty list of travelcards in the request.
   Without a traveller the service prices for a half-fare card; with a traveller that has no such
   list it fails. A trip it has no price for is answered with HTTP 400, which is no price and not
@@ -94,6 +95,30 @@ SBB).
   distance tariff.
 - **What is sent:** the two stations (their numbers and names) and the time of the connection.
   Nothing about who is searching. The privacy notice names the service.
+
+### A connection priced in parts
+
+Einsiedeln → Verbier by the gondola had no price on 1 December 2026: the service answered with four
+departures and a saver ticket for each (CHF 87.20 to 95.40, and a saver day pass), so no ordinary
+ticket; and the distance tariff says nothing about a connection with a cableway. The card of a
+ride combined with it showed the ride's CHF 3.50 next to another card's CHF 125.20. The same day
+the service priced Einsiedeln → Le Châble (CHF 116.80) and the gondola alone (CHF 6.40).
+
+So a connection with a leg that isn't priced by its distance, for which the service has answered
+without an ordinary ticket, is priced as **the sum of its parts' tickets** (`fare_in_parts`):
+
+- The parts are the runs of legs priced the same way: the trains to the valley station, then the
+  cableway. Each is asked for from where the one before ended (a leg's `to_station`, the last
+  stop the timetable gives for it) to where it ends; the first from the connection's start, the
+  last to its end.
+- A part's price is the service's. Without it, a part priced by its distance takes the distance
+  tariff; any other part has no price, and neither has the connection, as before.
+- `source` is `parts`, and the price is "about", like every price here: the tickets of two parts
+  cost at least what one ticket for the whole trip does.
+- The parts are asked for once the service has answered for the whole trip, in the background
+  like every price: two more lookups (four requests) for such a connection, kept for a day. A
+  combined trip's leg, which never waits, has its price on the third search at the latest. When
+  the service fails, nothing more is asked.
 
 ### Switching on the real prices
 
