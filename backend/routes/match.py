@@ -170,6 +170,11 @@ def match_ride(payload: MatchRequest, found: Annotated[dict | None, Depends(curr
     if not payload.drives_only:
         combined_matches = combined_trips(payload, found, {m["id"] for m in driver_matches}, alone.result)
     the_way_to_them.result()
+    # The walks are known now, and with them when the passenger leaves and
+    # arrives: the drives that keep the time asked for by those times first.
+    driver_matches = search.kept_time_first(driver_matches, payload.requested_time, payload.time_kind,
+                                            times=lambda m: (m.get("starts") or m["pickup"]["time"],
+                                                             m.get("arrives") or m["dropoff"]["time"]))
     transit_option = alone.result() if alone else None
 
     if not is_member(found):
