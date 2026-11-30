@@ -20,6 +20,8 @@ import os
 import re
 from pathlib import Path
 
+import upstream
+
 logger = logging.getLogger("uvicorn.error")
 
 MAX_BYTES = 400_000
@@ -53,8 +55,10 @@ class S3Storage:
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404"):
                 return None
+            upstream.aws_failed(upstream.S3, e)
             raise PhotoError(str(e)) from e
         except Exception as e:  # botocore's own errors, the network
+            upstream.aws_failed(upstream.S3, e)
             raise PhotoError(str(e)) from e
 
     def delete(self, key: str) -> None:
@@ -64,6 +68,7 @@ class S3Storage:
         try:
             getattr(self.client, operation)(**params)
         except Exception as e:
+            upstream.aws_failed(upstream.S3, e)
             raise PhotoError(str(e)) from e
 
 

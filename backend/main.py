@@ -21,7 +21,10 @@ Every minute, a background task emails the notifications that are due
 (notify_email.py). An hourly one keeps a rolling week of fictional demo drives in
 the database and deletes visitors' data a month after it's last useful (see
 maintenance.py). DEMO_DRIVES=off in the environment removes the demo
-drives and hides them everywhere (see demo_drives.py).
+drives and hides them everywhere (see demo_drives.py). With
+UPSTREAM_CHECKS=on, a third one asks the outside services the site depends
+on a small question every five minutes and records the ones that fail
+(upstream.py).
 """
 import asyncio
 import importlib
@@ -43,6 +46,7 @@ import ios_app
 import maintenance
 import notify_email
 import routes
+import upstream
 from api import FRONTEND_DIR, api_error
 
 logger = logging.getLogger("uvicorn.error")
@@ -89,6 +93,8 @@ async def lifespan(app: FastAPI):
     if os.environ.get("EMAIL_BACKEND") == "ses" and not os.environ.get("PUBLIC_BASE_URL"):
         logger.warning("PUBLIC_BASE_URL is not set: no sign-in links can be sent")
     tasks = [asyncio.create_task(_maintenance_loop()), asyncio.create_task(_email_loop())]
+    if upstream.switched_on():
+        tasks.append(asyncio.create_task(upstream.loop()))
     yield
     for task in tasks:
         task.cancel()

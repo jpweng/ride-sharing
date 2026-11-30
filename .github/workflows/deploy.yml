@@ -134,6 +134,8 @@ jobs:
           ENV_FILE=$(printf '%s\nSERVICE_FEE_PERCENT=%s\nSERVICE_FEE_FIXED_CHF=%s\n' "$ENV_FILE" "$SERVICE_FEE_PERCENT" "$SERVICE_FEE_FIXED_CHF")
           # OJP_API_KEY, OJP_FARE_API_KEY: optional repo secrets, from the step's env too.
           ENV_FILE=$(printf '%s\nOJP_API_KEY=%s\nOJP_FARE_API_KEY=%s\n' "$ENV_FILE" "$OJP_API_KEY" "$OJP_FARE_API_KEY")
+          # UPSTREAM_CHECKS: optional repo variable, "on" (or unset) or "off".
+          ENV_FILE=$(printf '%s\nUPSTREAM_CHECKS=%s\n' "$ENV_FILE" "${{ vars.UPSTREAM_CHECKS }}")
           # Files travel base64-encoded inside the SSM command.
           PARAMS=$(jq -n \
             --arg compose "$(base64 -w0 deploy/compose.yaml)" \

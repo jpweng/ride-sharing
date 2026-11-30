@@ -58,6 +58,7 @@ import requests
 
 import auth
 import database as db
+import upstream
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -89,6 +90,8 @@ PROVIDERS = {
         "settings": ("APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"),
     },
 }
+# The providers' names where their failures are recorded (upstream.py).
+SERVICES = {"google": upstream.GOOGLE, "apple": upstream.APPLE}
 
 
 class SocialError(Exception):
@@ -226,7 +229,11 @@ def _exchange(provider: str, code: str, remembered: dict, base_url: str) -> str:
     if PROVIDERS[provider]["pkce"]:
         data["code_verifier"] = remembered.get("verifier", "")
     try:
-        resp = requests.post(PROVIDERS[provider]["token_url"], data=data, timeout=REQUEST_TIMEOUT_S)
+        # A failure of the provider is recorded (upstream.py); a refused
+        # code (400) is an answer about this sign-in.
+        with upstream.watched(SERVICES[provider]):
+            resp = requests.post(PROVIDERS[provider]["token_url"], data=data, timeout=REQUEST_TIMEOUT_S)
+        upstream.answered(SERVICES[provider], resp)
         answer = resp.json()
     except (requests.RequestException, ValueError) as e:
         raise SocialError("social_failed", f"{provider}'s token service can't be reached: {e}") from e
@@ -247,7 +254,10 @@ def _jwks(provider: str, refresh: bool = False) -> list[dict]:
         if cached and not refresh and time.time() - cached[0] < JWKS_TTL_S:
             return cached[1]
     try:
-        keys = requests.get(PROVIDERS[provider]["jwks_url"], timeout=REQUEST_TIMEOUT_S).json()["keys"]
+        with upstream.watched(SERVICES[provider]):
+            resp = requests.get(PROVIDERS[provider]["jwks_url"], timeout=REQUEST_TIMEOUT_S)
+            resp.raise_for_status()
+            keys = resp.json()["keys"]
     except (requests.RequestException, ValueError, KeyError, TypeError) as e:
         raise SocialError("social_failed", f"{provider}'s signing keys can't be fetched: {e}") from e
     with _jwks_lock:

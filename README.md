@@ -119,6 +119,8 @@ Add a dependency with `uv add <pkg>` (or `uv add --dev <pkg>` for dev-only tools
 - [Deploying to AWS](docs/deploying-to-aws.md): the server, Terraform, CI deploys, domain, emails,
   operations
 - [Routing](docs/routing.md): our own OSRM server and its monthly data
+- [Outside services](docs/outside-services.md): the services the site depends on, how a failure of
+  one is logged, and the checks that ask them every five minutes
 - [Manual test procedure](docs/manual-test.md): every feature tested by hand, step by step, with
   two accounts
 - [Browser tests](docs/browser-tests.md): the tests that run the site in a headless browser, how
