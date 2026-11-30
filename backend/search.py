@@ -15,7 +15,9 @@ when to arrive: time_kind, see matching.py), nothing else: how
 far a drive may pass from each end and how far from their time it may be
 are fixed here (SEARCH_RADIUS_KM, SEARCH_TIME_TOLERANCE_MIN), wide enough
 to show what there is. The results are one list, the best first: the
-closest to their time and to both ends (matching.py's score).
+closest to their time and to both ends (matching.py's score). A search
+shows first the drives that keep the time asked for (kept_time_first):
+those that leave before a time to leave at follow, in the same order.
 
 When no drive that can be booked passes that near, a search looks further
 (matches_for_search): the bookable drives passing within WIDER_RADIUS_KM
@@ -141,6 +143,32 @@ def upcoming_matches(
         )
 
 
+# A trip keeps the time asked for when it leaves less than this before a
+# time to leave at, or arrives less than this after a time to arrive by.
+# The same few minutes below which its card says nothing about its time
+# (the page's MINUTE_STEP, frontend/asked_time.js).
+ON_TIME_MIN = 5
+
+
+def keeps_asked_time(starts: str, arrives: str, requested_time: str, time_kind: str) -> bool:
+    """Whether a trip from `starts` to `arrives` (as its card shows them, to
+    the minute) is one the passenger asked for: not leaving ON_TIME_MIN or
+    more before a time to leave at, nor arriving that much after a time to
+    arrive by. Leaving later, or arriving earlier, is what they asked."""
+    asked = matching._naive(requested_time)
+    off = matching._naive(arrives) - asked if time_kind == "arrive" else asked - matching._naive(starts)
+    # Rounded as the page rounds it: half a minute up.
+    return off.total_seconds() / 60.0 < ON_TIME_MIN - 0.5
+
+
+def kept_time_first(trips: list[dict], requested_time: str, time_kind: str,
+                    times=lambda trip: (trip["pickup"]["time"], trip["dropoff"]["time"])) -> list[dict]:
+    """The same trips, those that keep the time asked for first; among
+    those, and among the others, in the order they were in. `times`: a
+    trip's start and end, by default a drive's pickup and drop-off."""
+    return sorted(trips, key=lambda trip: not keeps_asked_time(*times(trip), requested_time, time_kind))
+
+
 def matches_for_search(
     origin: tuple[float, float],
     destination: tuple[float, float],
@@ -150,7 +178,14 @@ def matches_for_search(
     """A passenger's search: the drives within SEARCH_RADIUS_KM, the best
     first, each marked "wider": False. When none of them can be booked, the
     bookable drives passing further away, within WIDER_RADIUS_KM, are added
-    ("wider": True), in the same order of merit."""
+    ("wider": True), in the same order of merit. Which drives is decided by
+    merit alone; they are then given with those that keep the time asked
+    for first (kept_time_first)."""
+    return kept_time_first(_matches_for_search(origin, destination, requested_time, time_kind), requested_time, time_kind)
+
+
+def _matches_for_search(origin: tuple[float, float], destination: tuple[float, float],
+                        requested_time: str, time_kind: str) -> list[dict]:
     matches = upcoming_matches(origin, destination, requested_time, time_kind=time_kind)
     for m in matches:
         m["wider"] = False
