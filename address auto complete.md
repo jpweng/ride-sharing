@@ -178,8 +178,9 @@ either (`setupAutocomplete` in `app.js`):
 
 - It waits up to 0.4 s (`LIST_WAIT_MS`) for both, so that it usually shows once, complete, in the
   usual order. After that it shows what one of them found, with a line "Still searching…".
-- The other one's places are added when they come, under what is shown: nothing moves under a finger
-  or a highlighted line.
+- The other one's places are added when they come, at the rank they would have had in time (below).
+  Under a line that is highlighted with the keyboard or pointed at, nothing moves: there they go
+  under what is shown.
 - A request that hasn't answered after 8 s (`PLACE_SEARCH_LIMIT_MS`) is given up on, like one that
   fails: the source found nothing. "Nothing found for these words" shows only once both have
   answered or been given up on.
@@ -188,3 +189,29 @@ either (`setupAutocomplete` in `app.js`):
 answering, both down) in a browser. What no test here can see is the services themselves: named
 places are missing from the list for as long as Photon is down, and the remedy for that is the one
 under "Limits" above (self-hosting Photon, or a paid service).
+
+### The best matches first
+
+The list had no ranking of its own: towns, then named places, then addresses, each in its source's
+order. Each source answers with what resembles the words, and geo.admin.ch's addresses are content
+with one of them: for "kunsthaus zurich" it gives every Rue de Zurich of Bienne and Genève, and the
+Kunsthaus came after them (or, from a late Photon, at the very bottom).
+
+A line now has a score for the typed words (`matchScore` in `app.js`), counted in its name and in the
+line under it, without accents or punctuation: **2 for each typed word that starts one of its words,
+1 for a word that is only inside one**. "Kunsthaus, Zurich" has both words, "Rue de Zurich 3 1201
+Genève" one; "epfl" starts a word of "EPFL, Ecublens VD" and is only inside "Diepflingen (BL)".
+
+- The lines with the higher score come first (`bestFirst`), whichever source they are from. Lines
+  with the same score keep the order they had: towns, named places, addresses (addresses first for
+  someone typing a house number), each in its source's order. A search of one word that every line
+  starts with shows as before.
+- The same score decides which lines of a kind are kept (4 towns, 4 named places, the addresses that
+  fill the list), before the kinds are put together.
+- Tried on 2026-11-30 against the two services: "kunsthaus zurich", "bern bahnhof", "astra hotel
+  vevey", "chuv", "flughafen zürich", "gare cornavin" and "epfl" start with the place meant;
+  "zurich", "bern", "oerlikon", "st.gallen", "8050" and "rue de bourg 1 lausanne" show as before.
+
+Not done: a typed word that isn't in a line at all doesn't remove the line (geo.admin.ch's streets for
+one of two words stay, lower down), and nothing knows which place is the better known of two with the
+same score.
