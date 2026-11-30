@@ -6,6 +6,9 @@ FROM ${OSRM_IMAGE}
 
 ARG ALGORITHM=mld
 ENV OSRM_ALGORITHM=${ALGORITHM}
+# What the data is for: car (what the site runs) or foot (routing/build.sh).
+ARG PROFILE=car
+ENV OSRM_PROFILE=${PROFILE}
 
 COPY . /data/
 

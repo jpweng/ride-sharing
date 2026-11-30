@@ -11,6 +11,9 @@
 #
 # Environment (all optional):
 #   ALGORITHM  mld (default; what deploy/compose.yaml serves) or ch
+#   PROFILE    car (default; what the site runs) or foot: routes on foot, built
+#              to measure what serving them would take. Its image is tagged
+#              "-foot" and is never the one the site runs.
 #   PBF_URL    the OSM extract (default: Geofabrik's Switzerland, which also
 #              covers Liechtenstein and a few km across the borders)
 #   WORK_DIR   scratch directory (default: routing/.work, gitignored)
@@ -22,6 +25,7 @@ OSRM_IMAGE="ghcr.io/project-osrm/osrm-backend:v26.11.0-debian@sha256:e1929ae2818
 
 IMAGE_NAME=${1:?usage: routing/build.sh <image name>}
 ALGORITHM=${ALGORITHM:-mld}
+PROFILE=${PROFILE:-car}
 PBF_URL=${PBF_URL:-https://download.geofabrik.de/europe/switzerland-latest.osm.pbf}
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK_DIR=${WORK_DIR:-$HERE/.work}
@@ -29,6 +33,7 @@ DATA="$WORK_DIR/data"
 REPORT="$WORK_DIR/report.md"
 
 case "$ALGORITHM" in mld|ch) ;; *) echo "ALGORITHM must be mld or ch" >&2; exit 1 ;; esac
+case "$PROFILE" in car|foot) ;; *) echo "PROFILE must be car or foot" >&2; exit 1 ;; esac
 
 rm -rf "$DATA"
 mkdir -p "$DATA"
@@ -46,7 +51,7 @@ echo "$EXPECTED_MD5  $DATA/switzerland.osm.pbf" | md5sum -c - >&2
 docker pull --quiet "$OSRM_IMAGE" >&2
 
 {
-  echo "### Routing data: $ALGORITHM, extract $DATA_DATE"
+  echo "### Routing data: $PROFILE, $ALGORITHM, extract $DATA_DATE"
   echo
   echo "OSRM image: \`${OSRM_IMAGE%@*}\`, runner: $(nproc) CPUs, $(free -g | awk '/Mem:/ {print $2}') GB RAM, $(uname -m)"
   echo
@@ -81,7 +86,7 @@ step() {
   echo "| $name | $((end - start)) s | $rss_mb MB | $peak_mb MB |" >> "$REPORT"
 }
 
-step osrm-extract osrm-extract -p /opt/car.lua /data/switzerland.osm.pbf
+step osrm-extract osrm-extract -p "/opt/$PROFILE.lua" /data/switzerland.osm.pbf
 rm "$DATA/switzerland.osm.pbf"
 if [ "$ALGORITHM" = mld ]; then
   step osrm-partition osrm-partition /data/switzerland.osrm
@@ -94,10 +99,12 @@ fi
 # context, read as the calling user, would copy them as empty files.
 docker run --rm -v "$DATA:/data" "$OSRM_IMAGE" chmod -R a+rX /data
 
+# The car's tag is the one the deploy looks for; another profile's says so.
 TAG="$DATA_DATE-$ALGORITHM"
+[ "$PROFILE" = car ] || TAG="$TAG-$PROFILE"
 IMAGE="$IMAGE_NAME:$TAG"
 docker build --quiet -t "$IMAGE" -f "$HERE/Dockerfile" \
-  --build-arg OSRM_IMAGE="$OSRM_IMAGE" --build-arg ALGORITHM="$ALGORITHM" \
+  --build-arg OSRM_IMAGE="$OSRM_IMAGE" --build-arg ALGORITHM="$ALGORITHM" --build-arg PROFILE="$PROFILE" \
   --label "org.opencontainers.image.source=$REAL_URL" "$DATA" >&2
 
 # The image must hold the files byte for byte.

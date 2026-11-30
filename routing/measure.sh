@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 # Measures a routing image built by routing/build.sh: start-up time, memory
-# and latency of the route queries the app makes, served three ways:
+# and latency of the queries the app makes, served three ways:
 #   in RAM      osrm-routed's default, data loaded into its own memory
 #   mmap        --mmap: data files mapped, read through the page cache
 #   mmap, 256M  --mmap in a container limited to 256 MB, as on a small server
+# and, for routes on foot (PROFILE=foot), in 128 MB too: next to the car's
+# routes, that is about what the server has left.
+#
+# The queries: routes between town centres all over the country (on foot:
+# walks of 1, 2 and 4 km from each of them), two rounds; then a table per
+# town, how far it is from the points around it, as a search asks for the
+# drives that pass near a place (backend/road_gaps.py).
 #
 #   routing/measure.sh <image>   (appends a Markdown table to $REPORT)
 #
@@ -28,16 +35,55 @@ PLACES=(
 
 mem_stat() { docker exec "$NAME" sh -c 'grep -E "^(anon|file) " /sys/fs/cgroup/memory.stat' | awk '{printf "%s %d MB, ", $1, $2 / 1048576}'; }
 
-queries() {
-  # Prints "<HTTP status> <latency in ms>" for each query, one per line.
+route_pairs() {
+  # Prints "from;to" for each route query. By car: every ordered pair of
+  # PLACES. On foot: from each place to 1, 2 and 4 km north, east, south and
+  # west of it.
   local a b
+  if [ "$PROFILE" = foot ]; then
+    printf '%s\n' "${PLACES[@]}" | awk -F, '{
+      for (km = 1; km <= 4; km *= 2) {
+        dlat = km / 111.2; dlon = km / (111.2 * cos($2 * 3.14159265 / 180))
+        printf "%s,%s;%.5f,%.5f\n", $1, $2, $1, $2 + dlat
+        printf "%s,%s;%.5f,%.5f\n", $1, $2, $1 + dlon, $2
+        printf "%s,%s;%.5f,%.5f\n", $1, $2, $1, $2 - dlat
+        printf "%s,%s;%.5f,%.5f\n", $1, $2, $1 - dlon, $2
+      }
+    }'
+    return
+  fi
   for a in "${PLACES[@]}"; do
     for b in "${PLACES[@]}"; do
-      [ "$a" = "$b" ] && continue
-      curl -sS -o /dev/null -w '%{http_code} %{time_total}\n' \
-        "http://localhost:$PORT/route/v1/driving/$a;$b?overview=full&geometries=geojson" \
-        | awk '{printf "%s %d\n", $1, $2 * 1000}' || echo "000 0"
+      [ "$a" = "$b" ] || echo "$a;$b"
     done
+  done
+}
+
+queries() {
+  # Prints "<HTTP status> <latency in ms>" for each query, one per line.
+  # (The profile in the URL is a name only: the data decides what is routed.)
+  local pair
+  for pair in $(route_pairs); do
+    curl -sS -o /dev/null -w '%{http_code} %{time_total}\n' \
+      "http://localhost:$PORT/route/v1/driving/$pair?overview=full&geometries=geojson" \
+      | awk '{printf "%s %d\n", $1, $2 * 1000}' || echo "000 0"
+  done
+}
+
+tables() {
+  # One table query per place: how far it is, by road, from TABLE_POINTS
+  # points spread within TABLE_KM of it. Prints as queries() does.
+  local place points
+  for place in "${PLACES[@]}"; do
+    points=$(awk -F, -v n="$TABLE_POINTS" -v km="$TABLE_KM" '{
+      for (i = 0; i < n; i++) {
+        angle = i * 2.39996; r = km * sqrt((i + 0.5) / n)
+        printf "%.5f,%.5f;", $1 + r * sin(angle) / (111.2 * cos($2 * 3.14159265 / 180)), $2 + r * cos(angle) / 111.2
+      }
+    }' <<< "$place")
+    curl -sS -o /dev/null -w '%{http_code} %{time_total}\n' \
+      "http://localhost:$PORT/table/v1/driving/$points$place?sources=$(seq -s ';' 0 $((TABLE_POINTS - 1)))&destinations=$TABLE_POINTS&annotations=duration,distance" \
+      | awk '{printf "%s %d\n", $1, $2 * 1000}' || echo "000 0"
   done
 }
 
@@ -67,26 +113,33 @@ run() {
   done
   ready=$(( ($(date +%s%N) - start) / 1000000 ))
   if [ -z "$up" ]; then
-    echo "| $label | never ready: $(docker inspect -f 'exit {{.State.ExitCode}}, OOM-killed {{.State.OOMKilled}}' "$NAME") | | | |" >> "$REPORT"
+    echo "| $label | never ready: $(docker inspect -f 'exit {{.State.ExitCode}}, OOM-killed {{.State.OOMKilled}}' "$NAME") | | | | |" >> "$REPORT"
     docker logs "$NAME" 2>&1 | tail -20 >&2
     docker rm -f "$NAME" > /dev/null
     return
   fi
-  local cold warm
+  local cold warm table
   cold=$(queries | summary)
   warm=$(queries | summary)
-  echo "| $label | $ready ms | $(mem_stat || echo "container gone: ")$(docker inspect -f 'OOM-killed: {{.State.OOMKilled}}' "$NAME") | $cold | $warm |" >> "$REPORT"
+  table=$(tables | summary)
+  echo "| $label | $ready ms | $(mem_stat || echo "container gone: ")$(docker inspect -f 'OOM-killed: {{.State.OOMKilled}}' "$NAME") | $cold | $warm | $table |" >> "$REPORT"
   docker logs "$NAME" 2>&1 | tail -5 >&2
   docker rm -f "$NAME" > /dev/null
 }
 
+ALGO=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE" | sed -n 's/^OSRM_ALGORITHM=//p')
+PROFILE=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE" | sed -n 's/^OSRM_PROFILE=//p')
+PROFILE=${PROFILE:-car}
+# A table as a search asks for it. By car: 16 places, each from 6 points of
+# a route, within 10 km (backend/road_gaps.py). On foot: a search's 20
+# drop-offs, within a walk of the destination.
+if [ "$PROFILE" = foot ]; then TABLE_POINTS=20 TABLE_KM=4; else TABLE_POINTS=96 TABLE_KM=10; fi
+
 {
   echo
-  echo "| Served | Ready after | Memory after the queries | First round (cold) | Second round (warm) |"
-  echo "|---|---|---|---|---|"
+  echo "| Served | Ready after | Memory after the queries | First round (cold) | Second round (warm) | Tables ($TABLE_POINTS points within $TABLE_KM km, to one) |"
+  echo "|---|---|---|---|---|---|"
 } >> "$REPORT"
-
-ALGO=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE" | sed -n 's/^OSRM_ALGORITHM=//p')
 # The data path first: --disable-feature-dataset takes several values.
 ARGS=(/data/switzerland.osrm --algorithm "$ALGO" --port 5000 --threads 2)
 MMAP=(--mmap --disable-feature-dataset ROUTE_STEPS)
@@ -99,6 +152,9 @@ if [ -n "${DATA_DIR:-}" ]; then
 fi
 run "mmap" "$IMAGE" osrm-routed "${ARGS[@]}" "${MMAP[@]}"
 run "mmap, 256M" --memory 256m --memory-swap 256m "$IMAGE" osrm-routed "${ARGS[@]}" "${MMAP[@]}"
+if [ "$PROFILE" = foot ]; then
+  run "mmap, 128M" --memory 128m --memory-swap 128m "$IMAGE" osrm-routed "${ARGS[@]}" "${MMAP[@]}"
+fi
 
 # deploy/compose.yaml's healthcheck, against the image: the deploy waits on it.
 docker rm -f "$NAME" > /dev/null 2>&1 || true
