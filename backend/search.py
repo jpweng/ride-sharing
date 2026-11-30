@@ -25,6 +25,11 @@ When no drive that can be booked passes that near, a search looks further
 of both ends join the list, marked "wider". The rest of the way is the
 passenger's to cover; transit_legs.py proposes public transport for it.
 
+Near is near by road too (matches_for_search, road_gaps.py): a drive whose
+route passes within the radius of an end of the trip, in a straight line,
+but more than twice as far from it by road is left out. Across a mountain
+or a lake the straight line says little.
+
 Every drive returned says whether it can be booked ("bookable"): demo
 drives can't, they're fictional. With demo drives off (demo_drives.enabled),
 they're left out altogether.
@@ -38,6 +43,7 @@ from datetime import datetime, timedelta
 import database as db
 import demo_drives
 import matching
+import road_gaps
 
 # Searches running at once. A search is Python work (one CPU at a time, the
 # GIL) and holds ~30-50 MB of parsed routes while it runs. In the load test
@@ -133,15 +139,31 @@ def upcoming_matches(
     max_results: int = matching.MAX_RESULTS,
     include_demo: bool = True,
     time_kind: str = "depart",
+    by_road: bool = False,
 ) -> list[dict]:
     """The upcoming drives that serve the trip, the best first; by default
     within a search's fixed limits (a ride request passes its own, kept
-    from when it was made)."""
+    from when it was made). `by_road`: only those that pass near both ends
+    by road too (road_gaps.py)."""
     with _search_slots:
-        return _upcoming_matches(
+        matches = _upcoming_matches(
             origin, destination, requested_time,
             pickup_radius_km, dropoff_radius_km, time_tolerance_min, max_results, include_demo, time_kind,
+            by_road,
         )
+    if not by_road:
+        return matches
+    # The routing server is asked outside the search's slot: the next search
+    # doesn't wait for its answer.
+    ends = ((origin, road_gaps.max_road_km(pickup_radius_km), "pickup"),
+            (destination, road_gaps.max_road_km(dropoff_radius_km), "dropoff"))
+    near = road_gaps.near_by_road(
+        matches, lambda m: [(own, max_km, m["_route"], m[end]) for own, max_km, end in ends], enough=max_results)
+    for m in near:
+        route = m.pop("_route")
+        if "route_geometry" not in m:
+            m["route_geometry"] = matching.route_geometry(route)
+    return near
 
 
 # A trip keeps the time asked for when it leaves less than this before a
@@ -202,7 +224,7 @@ def matches_for_search(
 
 def _matches_for_search(origin: tuple[float, float], destination: tuple[float, float],
                         requested_time: str, time_kind: str) -> list[dict]:
-    matches = upcoming_matches(origin, destination, requested_time, time_kind=time_kind)
+    matches = upcoming_matches(origin, destination, requested_time, time_kind=time_kind, by_road=True)
     for m in matches:
         m["wider"] = False
     if any(m["bookable"] for m in matches):
@@ -212,7 +234,7 @@ def _matches_for_search(origin: tuple[float, float], destination: tuple[float, f
     wider = upcoming_matches(
         origin, destination, requested_time,
         pickup_radius_km=WIDER_RADIUS_KM, dropoff_radius_km=WIDER_RADIUS_KM, include_demo=False,
-        time_kind=time_kind,
+        time_kind=time_kind, by_road=True,
     )
     for m in wider:
         m["wider"] = True
@@ -223,8 +245,13 @@ def _matches_for_search(origin: tuple[float, float], destination: tuple[float, f
 def _upcoming_matches(
     origin, destination, requested_time,
     pickup_radius_km, dropoff_radius_km, time_tolerance_min, max_results, include_demo=True,
-    time_kind="depart",
+    time_kind="depart", by_road=False,
 ) -> list[dict]:
+    """upcoming_matches() without the roads. With `by_road`, every drive
+    that serves the trip, not the best `max_results` alone: which of them
+    are near by road isn't known yet. Each has its route as "_route", for
+    asking; only the best `max_results` have the map's copy of it
+    ("route_geometry", large) meanwhile."""
     # Only drives that can reach the pickup (or, for a time to arrive by,
     # the drop-off) near the requested time (matching filters on that time
     # exactly): there are tens of thousands of demo drives a week.
@@ -246,12 +273,19 @@ def _upcoming_matches(
         and matching.could_pass_near(d, origin, pickup_radius_km)
         and matching.could_pass_near(d, destination, dropoff_radius_km)
     ]
-    return [with_bookable(m) for m in matching.find_matches(
+    routes = prepared_routes(candidates)
+    matches = [with_bookable(m) for m in matching.find_matches(
         candidates, origin, destination, requested_time,
         pickup_radius_km=pickup_radius_km,
         dropoff_radius_km=dropoff_radius_km,
         time_tolerance_min=time_tolerance_min,
-        max_results=max_results,
+        max_results=None if by_road else max_results,
         time_kind=time_kind,
-        routes=prepared_routes(candidates),
+        routes=routes,
     )]
+    if by_road:
+        for m in matches:
+            m["_route"] = routes[m["id"]]
+        for m in matches[max_results:]:
+            del m["route_geometry"]
+    return matches

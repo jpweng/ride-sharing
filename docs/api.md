@@ -39,7 +39,8 @@ Rides:
 - `POST /api/match` `{origin, destination, requested_time[, time_kind]}` — public; finds rides; a
   signed-in user's search is kept. `time_kind` says what the time is: `depart` (the default, when to
   leave) or `arrive` (when to be there: the drop-off is not after it). The passenger chooses no distance and no flexibility: a search covers
-  drives passing within 10 km of both ends, with a pickup within 4 hours of the time
+  drives passing within 10 km of both ends (and near them by road too,
+  [Search limits](search-limits.md#near-by-road-too)), with a pickup within 4 hours of the time
   (`backend/search.py`); when none of those can be booked, it also takes the bookable drives
   passing within 30 km (`wider: true`). Returns the driver matches as one list, the closest in
   time and place first (`driver_matches`; `driver_photo` is set when the signed-in passenger may

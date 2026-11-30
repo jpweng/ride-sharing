@@ -31,7 +31,9 @@ How it is found:
      one end, from their two ends alone (as search.py does);
   2. on the routes of those closest in time (MAX_ROUTES_LOADED routes),
      where the passenger gets in and out, and when (plain geometry, as
-     matching.py);
+     matching.py); of those, the ones whose car is near the passenger's own
+     end of the trip by road too, not only in a straight line
+     (road_gaps.py: a call or two to the routing server);
   3. the stop at the far point and a connection that fits the car's time,
      from the timetable service (transit.py), TIMETABLE_WORKERS lookups at
      a time and within BUDGET_S: a search never waits longer for them.
@@ -73,6 +75,7 @@ import demo_drives
 import fares
 import matching
 import meeting_points
+import road_gaps
 import search
 import transit
 import transit_legs
@@ -830,6 +833,12 @@ def _find(origin, destination, requested_time, time_kind, exclude_ids, transit_o
     with search._search_slots:  # routes are parsed: one search's worth at a time
         candidates = _candidates(start, end, asked, time_kind, time_tolerance_min, radius_km, exclude_ids,
                                  include_demo=not enough)
+    # The car's end of the trip is the passenger's own: near it by road too,
+    # asked of the routing server before anything is asked of the timetable.
+    candidates = road_gaps.near_by_road(candidates, lambda c: [(
+        start if c["shape"] == RIDE_FIRST else end, road_gaps.max_road_km(radius_km), c["route"],
+        c["part"]["pickup" if c["shape"] == RIDE_FIRST else "dropoff"],
+    )])
     futures = []
     for shape in (RIDE_FIRST, TRANSIT_FIRST):
         if not any(c["shape"] == shape for c in candidates) or not station(shape):

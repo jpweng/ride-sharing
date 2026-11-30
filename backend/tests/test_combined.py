@@ -101,7 +101,9 @@ def _connection(leaves, arrives):
 
 
 @pytest.fixture
-def network(isolated_db, fake_transit):
+def network(isolated_db, fake_transit, monkeypatch):
+    # No routing server: how far the car passes by road isn't known (road_gaps.py).
+    monkeypatch.setattr(matching, "osrm_table", lambda sources, target: None)
     fake_transit.add_station("B, station", B[0], B[1])
     fake_transit.add_station("End, station", END.lat, END.lon)
     fake_transit.add_station("Start, station", START.lat, START.lon)
@@ -474,6 +476,46 @@ def test_too_far_to_walk_the_trip_is_counted_from_the_car(network):
     [trip] = combined.find(far_off, END, f"{DAY}T08:00")
     assert (trip["pickup"]["gap_km"], trip["pickup"]["walk_min"]) == (5.0, None)
     assert (trip["starts"][-5:], trip["total_min"]) == (trip["pickup"]["time"][-5:], 175)
+
+
+def _roads(monkeypatch, km):
+    """The routing server's answer: `km` of road from the car's route to the passenger's place."""
+    asked = []
+
+    def table(sources, target):
+        asked.append(target)
+        return [(km * 1000.0, km * 60.0)] * len(sources)
+    monkeypatch.setattr(matching, "osrm_table", table)
+    return asked
+
+
+def test_a_ride_last_ends_near_the_destination_by_road_too(network, monkeypatch):
+    # The car drops the passenger 1.3 km from their destination, and 39 km of
+    # road from it (a mountain between the two): no way to end a trip.
+    _the_drive()
+    start = LatLon(name="Far", lat=FAR_SOUTH[0], lon=FAR_SOUTH[1])
+    network.add_station("Far, station", start.lat, start.lon)
+    network.add_station("A, station", A[0], A[1])
+    network.set_connections("Far, station", "A, station", [_connection("06:40", "07:45")])
+    asked = _roads(monkeypatch, 39.0)
+    assert combined.find(start, OFF_END, f"{DAY}T06:30") == []
+    # Asked of the routing server about their destination, before the timetable is asked anything.
+    assert asked == [(OFF_END.lat, OFF_END.lon)] and network.connection_queries == []
+    # Up to 20 km of road (twice the 10 km a search looks around), the trip is proposed.
+    _roads(monkeypatch, 20.0)
+    [trip] = combined.find(start, OFF_END, f"{DAY}T06:30")
+    assert (trip["shape"], trip["dropoff"]["gap_km"]) == (combined.TRANSIT_FIRST, 1.3)
+
+
+def test_a_ride_first_starts_near_the_start_by_road_too(network, monkeypatch):
+    _the_drive()
+    asked = _roads(monkeypatch, 39.0)
+    assert combined.find(OFF_START, END, f"{DAY}T08:00") == []
+    assert asked == [(OFF_START.lat, OFF_START.lon)]
+    # A car that passes at the passenger's start is there: nothing is asked.
+    asked.clear()
+    [trip] = combined.find(START, END, f"{DAY}T08:00")
+    assert trip["shape"] == combined.RIDE_FIRST and asked == []
 
 
 def test_a_ride_between_two_legs_has_no_walk_to_the_car(both_ends):
