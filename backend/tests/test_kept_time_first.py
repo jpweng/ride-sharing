@@ -1,8 +1,9 @@
 """
-A search gives first the trips that keep the time asked for
-(search.kept_time_first, docs/search-limits.md): a drive that leaves before
-a time to leave at comes after those that don't, and so does a ride with
-public transport that ends after a time to arrive by. Which trips are found
+A search gives its trips in the order of their time, as a timetable does
+(search.kept_time_first, docs/search-limits.md): first those that keep the
+time asked for, the earliest first; then those that leave before a time to
+leave at, the closest to it first. The same for a ride with public
+transport, and mirrored for a time to arrive by. Which trips are found
 doesn't change. Isolated database, offline.
 """
 import re
@@ -51,13 +52,35 @@ def test_the_same_few_minutes_as_the_cards_note():
     assert search.keeps_asked_time(f"{DAY}T07:50", f"{DAY}T09:00", f"{DAY}T08:00:00+01:00", "depart") is False
 
 
-def test_the_order_within_each_group_stays():
-    trips = [{"id": i, "pickup": {"time": f"{DAY}T{at}"}, "dropoff": {"time": f"{DAY}T10:00"}}
-             for i, at in enumerate(["07:55", "08:40", "07:35", "08:05", "07:15", "08:00"])]
-    first = search.kept_time_first(trips, f"{DAY}T08:00", "depart")
-    assert [t["id"] for t in first] == [1, 3, 5, 0, 2, 4]
-    assert trips[0]["id"] == 0  # a new list: the one given is as it was
+def _trips(*times):
+    return [{"id": i, "pickup": {"time": f"{DAY}T{starts}"}, "dropoff": {"time": f"{DAY}T{arrives}"}}
+            for i, (starts, arrives) in enumerate(times)]
+
+
+def _order(trips, asked, kind="depart"):
+    return [t["pickup"]["time"][-5:] for t in search.kept_time_first(trips, f"{DAY}T{asked}", kind)]
+
+
+def test_to_leave_at_a_time_the_earliest_first_then_those_before_it():
+    trips = _trips(*[(at, "10:00") for at in ("07:55", "08:40", "07:35", "08:05", "07:15", "08:00")])
+    # From the time asked for onwards, as a timetable; then back from it.
+    assert _order(trips, "08:00") == ["08:00", "08:05", "08:40", "07:55", "07:35", "07:15"]
+    assert trips[0]["pickup"]["time"].endswith("07:55")  # a new list: the one given is as it was
     assert search.kept_time_first([], f"{DAY}T08:00", "depart") == []
+    # A few minutes before is no difference: such a drive is in its place in time, the first.
+    assert _order(_trips(("08:10", "09:00"), ("07:57", "08:50"), ("07:50", "08:40")), "08:00") == ["07:57", "08:10", "07:50"]
+
+
+def test_to_arrive_by_a_time_the_latest_arrival_first_then_those_after_it():
+    trips = _trips(("07:00", "08:20"), ("07:30", "08:58"), ("07:40", "09:10"), ("06:00", "07:10"), ("08:00", "09:40"))
+    order = [t["dropoff"]["time"][-5:] for t in search.kept_time_first(trips, f"{DAY}T09:00", "arrive")]
+    # The one to take first: the last that is there by 09:00. Then those that arrive after it, the closest first.
+    assert order == ["08:58", "08:20", "07:10", "09:10", "09:40"]
+
+
+def test_two_trips_at_the_same_time_stay_in_the_order_they_were_in():
+    trips = _trips(("08:05", "09:00"), ("08:05", "08:50"), ("08:05", "09:10"))
+    assert [t["id"] for t in search.kept_time_first(trips, f"{DAY}T08:00", "depart")] == [0, 1, 2]
 
 
 # A drive due north, 100 km in 100 minutes: a passenger who gets in after a
@@ -79,14 +102,14 @@ def test_a_search_gives_the_drives_that_keep_the_time_first(isolated_db):
     ids = {pickup: _drive(leaves, f"Driver {pickup}") for leaves, pickup in
            [("07:00", "07:33"), ("07:20", "07:53"), ("07:23", "07:56"), ("07:27", "08:00"), ("07:57", "08:30")]}
     found = search.matches_for_search(PASSENGER_START, PASSENGER_END, f"{DAY}T08:00")
-    assert [m["pickup"]["time"][-5:] for m in found] == ["08:00", "07:56", "08:30", "07:53", "07:33"]
-    # The same drives as before, in the order of merit within each group:
-    # the closest in time first.
+    # From 08:00 on in the order of their time (07:56 is no difference), then back from it.
+    assert [m["pickup"]["time"][-5:] for m in found] == ["07:56", "08:00", "08:30", "07:53", "07:33"]
+    # The same drives as by merit, which still decides which ones a search has.
     by_merit = sorted(found, key=matching.merit)
     assert [m["pickup"]["time"][-5:] for m in by_merit] == ["08:00", "07:56", "07:53", "07:33", "08:30"]
     assert {m["id"] for m in found} == set(ids.values())
     # The time asked for is still said on each: only the order is new.
-    assert [m["time_diff_min"] for m in found] == [0, -4, 30, -7, -27]
+    assert [m["time_diff_min"] for m in found] == [-4, 0, 30, -7, -27]
 
 
 def test_to_arrive_by_a_time_every_drive_keeps_it(isolated_db):
@@ -95,7 +118,6 @@ def test_to_arrive_by_a_time_every_drive_keeps_it(isolated_db):
         _drive(leaves, f"Driver {leaves}")
     found = search.matches_for_search(PASSENGER_START, PASSENGER_END, f"{DAY}T10:00", "arrive")
     assert [m["dropoff"]["time"][-5:] for m in found] == ["09:20", "08:50", "08:23"]  # the latest arrival in time first
-    assert found == sorted(found, key=matching.merit)
 
 
 def test_a_ride_with_public_transport_that_leaves_before_the_time_comes_after(network):  # noqa: F811

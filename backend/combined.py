@@ -871,7 +871,8 @@ def _find(origin, destination, requested_time, time_kind, exclude_ids, transit_o
             if trip:
                 trips.append(trip)
         trips = best(trips)
-    # Which trips is decided: of those, the ones that keep the time asked
-    # for come first (their own start and end, the walk counted).
+    # Which trips is decided: they are given in the order of their time,
+    # those that keep the time asked for first (their own start and end,
+    # the walk counted), as the drives for the whole trip.
     return search.kept_time_first(trips[:MAX_RESULTS], requested_time, time_kind,
                                   times=lambda trip: (trip["starts"], trip["arrives"]))

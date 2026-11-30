@@ -95,8 +95,16 @@ def test_the_drives_that_keep_the_time_do_by_the_passengers_own_times(offline):
         (later, "08:23", "08:03"),     # leaving at 08:03: keeps the time asked for
         (sooner, "08:02", "07:42"),    # leaving at 07:42: before it, though the car isn't
     ]
-    # On the road itself nobody walks: the sooner car first, as by merit.
+    # On the road itself nobody walks: the sooner car first.
     assert [m["id"] for m in _search(ON_THE_ROAD, "08:00")] == [sooner, later]
+
+
+def test_the_order_is_the_passengers_times_not_how_close_the_car_passes(offline):
+    # By merit the 08:30 car comes last (half an hour off); in time it is
+    # between the two others that keep the time asked for.
+    for leaves, name in (("07:27", "At eight"), ("07:57", "Half past"), ("08:17", "Ten to nine"), ("07:07", "Twenty to")):
+        _drive(leaves, name)
+    assert [m["starts"][-5:] for m in _search(ON_THE_ROAD, "08:00")] == ["08:00", "08:30", "08:50", "07:40"]
 
 
 def test_to_arrive_by_a_time_the_walk_from_the_drop_off_counts(offline):

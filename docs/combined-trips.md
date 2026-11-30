@@ -42,10 +42,11 @@ A drive that passes near both ends is a plain match, not one of these.
   Its card says when that, or the 15 minutes above, makes them leave before the time they asked
   for, or be there after it ([Search limits](search-limits.md)).
   What a trip says is about all of it ([The trip's times](#the-trips-times)).
-- At most 4, the earliest arrival first ("Leave at") or the latest start first ("Arrive by"). Of
-  those 4, the ones that keep the time asked for are given first, by the passenger's own start
-  and arrival: a trip that leaves before a time to leave at, or ends after a time to arrive by,
-  comes after the others ([Search limits](search-limits.md));
+- At most 4: those that arrive the earliest ("Leave at") or start the latest ("Arrive by"). Those
+  4 are given in the order of their time, as the drives for the whole trip, by the passenger's own
+  start and arrival: for "Leave at", the earliest to leave first, and a trip that leaves before
+  the time asked for after the others; for "Arrive by", the latest to arrive first, and a trip
+  that ends after the time last ([Search limits](search-limits.md));
   two drives at the same time on the same trip make one proposal.
 - **Next to 4 or more drives for the whole way, only drives that can be booked:** the fictional
   demo drives are then left out of the combined trips (as they are of the search's wider look,

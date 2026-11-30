@@ -43,13 +43,20 @@ minutes' difference (less is "on time", as in the details). The other way round,
 arriving earlier, is what they asked for and says nothing. The trips with the note are the ones
 a search gives after the others.
 
-The results stay one list, at most 20: the best ones (closest in time and place). **Those that
-keep the time asked for come first**, the ones that leave before a time to leave at after them,
-each group with the best first (`search.kept_time_first`): for "Leave at 08:00", the drives at
-08:05 and 08:40, then those at 07:55 and 07:35. "Keeps the time" is what a card says nothing
-about (below): less than 5 minutes before the time (`ON_TIME_MIN`, the page's `MINUTE_STEP`), by
-the passenger's own times: when they leave for the pickup, not when the car is there. Which
-drives are in the list doesn't depend on it. Above them,
+The results stay one list, at most 20: the best ones (closest in time and place,
+`matching.merit`). They are given **in the order of their time, as a timetable gives its
+connections** (`search.kept_time_first`), by the passenger's own times (when they leave for the
+pickup, not when the car is there):
+
+- **"Leave at 08:00":** first the drives that keep the time, the earliest first (08:05, 08:40,
+  09:20), then those that leave before it, the closest to it first (07:55, 07:35).
+- **"Arrive by 09:00":** first those that are there by then, the latest arrival first (the one to
+  take), then those that arrive after it, the closest to it first.
+
+"Keeps the time" is what a card says nothing about (below): less than 5 minutes off
+(`ON_TIME_MIN`, the page's `MINUTE_STEP`). Which drives are in the list doesn't depend on the
+order: how close a drive passes decides whether it is one of the 20, not where it is among them.
+Above them,
 the page says when it looked further, and those drives carry a "further away" label. A drive
 found this way can be booked like any other: a [booking](booking.md) accepts the same 30 km
 (`bookings.MAX_GAP_KM`).
