@@ -67,9 +67,10 @@ def test_a_match_starts_with_the_trip_then_says_who_drives():
     # The trip's times, duration and price, then who drives the passenger from where to where;
     # the drive's own route is in the details.
     # On the card the stops go by their towns; the details give the ride as a step, by their full names.
-    order = ["${tripLine(m.pickup.time, m.dropoff.time,", "ridePrice(m))}",
+    order = ["${tripLine(trip.starts, trip.arrives,", "ridePrice(m))}",
              "${tripHow([whoDrives(m, townsOf(m.pickup.name, m.dropoff.name))])}",
-             '<div class="match-details" hidden>', "${rideStepDetail(m)}", "${esc(m.origin_name)} → ${esc(m.destination_name)}"]
+             '<div class="match-details" hidden>', "${rideStepDetail(m, trip, passengerOrigin, passengerDestination)}",
+             "${esc(m.origin_name)} → ${esc(m.destination_name)}"]
     assert [card.index(part) for part in order] == sorted(card.index(part) for part in order)
     assert 'return stop ? stop.split(",")[0].trim() : stop;' in app
     assert "return a && a === b ? { from, to } : { from: a, to: b };" in app  # not the same town twice
@@ -81,9 +82,12 @@ def test_a_match_starts_with_the_trip_then_says_who_drives():
     # How far the car passes from the passenger's own start or destination: in the details,
     # and on the card itself only beyond a short walk.
     assert "const FAR_GAP_KM = 1;" in app and ".filter(([, point]) => point.gap_km > overKm)" in app
-    assert "${farGapsNote(m)}" in card[:card.index('<div class="match-details" hidden>')]
-    step = app[app.index("function rideStepDetail(m) {"):app.index("function minutesBetween(")]
-    assert "const gaps = gapsText(m);" in step and 't("combined.carBetween", { from, to })' in step
+    # Where the trip's times count a walk there, the walk says it (docs/passenger-page.md).
+    assert "${farEndsNote(m, trip)}" in card[:card.index('<div class="match-details" hidden>')]
+    assert "if (!trip.pickupWalk && !trip.dropoffWalk) return farGapsNote(m);" in app
+    step = app[app.index("function rideStepDetail(m, trip, passengerOrigin, passengerDestination) {"):app.index("function minutesBetween(")]
+    assert "gapsText({ pickup: trip.pickupWalk ? {} : m.pickup, dropoff: trip.dropoffWalk ? {} : m.dropoff })" in step
+    assert 't("combined.carBetween", { from, to })' in step
     # Who drives, in words, after the car's sign: "Judith drives you to …", their small circle
     # (initial or photo) and their name in bold; signed out, "A driver takes you to …".
     who = app[app.index("function whoDrives(m, places = {}) {"):app.index("function tripHow(parts) {")]

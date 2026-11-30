@@ -71,6 +71,9 @@ Drives (`/api/drives`) and matches (`/api/match`) carry their prices: `price_chf
 passenger pays (for a match, for the part they ride), `price_by_passengers` what each pays with 1, 2,
 … passengers up to the seats, `driver_price_chf` the driver's price, and `train_fare`
 (`full_chf`, `half_chf`, `approximate`, `source`: `t601` or `ojp`) the train for the same distance.
+A match also has `starts`, `arrives` and `total_min`: the passenger's own trip, the walk to the
+pickup and from the drop-off counted ([Search limits](search-limits.md)); `pickup.time` and
+`dropoff.time` stay the car's.
 The match's `transit_option` has a `fare` of the same shape, for its first connection, or `null`
 when there is no estimate to give for it ([Train fares](train-fares.md)). Each leg of a connection
 has `path_km` and `straight_km`, how far it goes along its stops and in a straight line (`null`

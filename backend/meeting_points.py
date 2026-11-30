@@ -8,6 +8,13 @@ transit_legs.add_to()). For each match:
            destination, {walk_min, car_min, transit_min, walk_km,
            car_km, source}, or None when the point is practically at
            the destination (NEAR_KM); it is structured data, the page words it.
+  "starts", "arrives", "total_min": the passenger's own trip, from their
+           start to their destination. The car seldom passes at their door:
+           the walk to the pickup comes before its time and the walk from
+           the drop-off after it, each up to MAX_WALK_MIN. Further than
+           that is no walk: the trip is counted from the car at that end,
+           and the card says how far it is (as a ride with public
+           transport, combined.py).
 
 Where the numbers come from:
   - car: one OSRM `table` call for all the matches' drop-offs (matching.py,
@@ -39,7 +46,7 @@ import logging
 import math
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import matching
 import transit
@@ -49,6 +56,11 @@ logger = logging.getLogger("uvicorn.error")
 # A pickup or drop-off this close to the passenger's own start or
 # destination gets no onward times: they are there.
 NEAR_KM = 0.2
+
+# Between the passenger's own end of a trip and the car's, on foot: counted
+# in the trip's times up to this (the page's MAX_WALK_SHOWN_MIN). Beyond, it
+# is no walk: the trip is counted from the car, and says how far that is.
+MAX_WALK_MIN = 60
 
 # Straight line -> distance by foot / by car when no road distance is known.
 WALK_DETOUR_FACTOR = 1.3
@@ -163,9 +175,27 @@ def _transit_min(match: dict) -> int | None:
     return math.ceil(min(minutes)) if minutes else None
 
 
+def counted_walk(minutes: int | None) -> int:
+    """The minutes of a walk that count in a trip's times: its own, up to
+    MAX_WALK_MIN; none without a walk, or for one too long to be a walk."""
+    return minutes if minutes and minutes <= MAX_WALK_MIN else 0
+
+
+def with_own_times(match: dict) -> dict:
+    """Sets the passenger's own "starts", "arrives" and "total_min" on a
+    match that has its pickup's "walk_min" and its drop-off's "onward"."""
+    pickup, dropoff = match["pickup"], match["dropoff"]
+    starts = matching._naive(pickup["time"]) - timedelta(minutes=counted_walk(pickup.get("walk_min")))
+    arrives = matching._naive(dropoff["time"]) + timedelta(minutes=counted_walk((dropoff.get("onward") or {}).get("walk_min")))
+    match["starts"], match["arrives"] = matching._iso(starts), matching._iso(arrives)
+    match["total_min"] = round((arrives - starts).total_seconds() / 60.0)
+    return match
+
+
 def add_to(matches: list[dict], origin, destination) -> None:
-    """Adds the names, walking time and onward times described above to each
-    match. `origin` and `destination` are the search's own (api.LatLon)."""
+    """Adds the names, walking time, onward times and the passenger's own
+    times described above to each match. `origin` and `destination` are the
+    search's own (api.LatLon)."""
     dest = (destination.lat, destination.lon)
     for m in matches:
         pickup, dropoff = m["pickup"], m["dropoff"]
@@ -194,6 +224,8 @@ def add_to(matches: list[dict], origin, destination) -> None:
         logger.warning("onward times failed", exc_info=True)
         for m in far:
             m["dropoff"]["onward"] = None
+    for m in matches:
+        with_own_times(m)
 
     # Names: the rides that can be booked first, then in the list's order.
     try:

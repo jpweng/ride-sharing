@@ -117,12 +117,13 @@ Still signed out in browser A. Searching is public: everything here must work wi
   "Demo" label and "A fictional example: it can't be booked." Each card has a small arrow at the end of its first line, and
   pointing at a card outlines it in green. Under the cards, a green-tinted panel asks "Nothing
   that suits you?" with the filled button "Ask drivers for this ride".
-- [ ] **2.8** Click a card. **Expect:** its details open: the ride's times with "By car from (a
-  stop) to (a stop)" and how far these are from your start and destination, the drive's route, the
-  departure and the free seats, "To the
-  pickup: N min on foot", "From the drop-off:" with times on foot, by car and by public transport,
-  "on time" or "N min earlier" or "later", "N km together" and "Show on map". The arrow points up.
-  A second click closes them.
+- [ ] **2.8** Click a card. **Expect:** its details open: the trip's steps with their times, "On
+  foot to the pickup" (about N min, how far, "Directions") where the car doesn't pass at your
+  start, "By car from (a stop) to (a stop)", and "On foot to your destination" where it doesn't
+  drop you there. The first time of the first step and the last time of the last one are the
+  card's own. Then the drive's route, the departure and the free seats, "From the drop-off:" with
+  times by car and by public transport, "on time" or "N min earlier" or "later", "N km together"
+  and "Show on map". The arrow points up. A second click closes them.
 - [ ] **2.9** Click "Directions" in the details. **Expect:** Google Maps opens in a new tab with the
   way between the two points. The card stays open.
 - [ ] **2.10** Look for a card whose pickup or drop-off is 3 km or more away. **Expect:** its

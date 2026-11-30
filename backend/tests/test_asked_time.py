@@ -30,11 +30,12 @@ def test_a_search_keeps_the_time_it_asked_for():
 
 
 def test_the_note_is_about_the_times_on_the_card():
-    # The two times a card's first line shows: the car's for a drive for the
-    # whole trip, the passenger's own for a ride with public transport.
-    assert "tripLine(m.pickup.time, m.dropoff.time," in APP
+    # The two times a card's first line shows: the passenger's own, the walk
+    # to and from the car counted, for a drive for the whole trip (ownTrip)
+    # as for a ride with public transport.
+    assert "tripLine(trip.starts, trip.arrives," in APP and "const trip = ownTrip(m);" in APP
     assert "tripLine(m.starts, m.arrives," in (FRONTEND / "combined.js").read_text()
-    assert 'kind === "combined" ? [item.starts, item.arrives] : [item.pickup.time, item.dropoff.time]' in SCRIPT
+    assert 'kind === "combined" ? [item.starts, item.arrives] : [ownTrip(item).starts, ownTrip(item).arrives]' in SCRIPT
     assert '["match", "combined"].includes(kind)' in SCRIPT
     # Right under that line, on the card itself and not in its details.
     assert 'card.querySelector(".trip-line")' in SCRIPT and 'line.insertAdjacentHTML("afterend"' in SCRIPT
