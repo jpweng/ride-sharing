@@ -508,3 +508,52 @@ def upstream_line(service: str) -> str:
     finally:
         upstream.logger.removeHandler(handler)
     return records[0].getMessage()
+
+
+def test_each_round_of_checks_ends_with_a_line_whatever_it_found(caplog, monkeypatch):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    monkeypatch.setattr(upstream, "CHECKS", [
+        upstream.Check(upstream.PHOTON, lambda: None),
+        upstream.Check(upstream.UNPKG, _raises(requests.ConnectionError("refused"))),
+    ])
+    upstream.run_round(7)
+    monkeypatch.setattr(upstream, "CHECKS", [])
+    upstream.run_round(8)
+    done = [r.getMessage() for r in caplog.records if r.getMessage().startswith("upstream_checks_done")]
+    assert done == ["upstream_checks_done round=7 failed=1", "upstream_checks_done round=8 failed=0"]
+
+
+def test_the_checks_loop_runs_rounds(monkeypatch):
+    rounds = []
+
+    class Stop(BaseException):
+        pass
+
+    async def sleep(seconds):
+        assert seconds == upstream.CHECK_INTERVAL_S
+        if len(rounds) == 3:
+            raise Stop()
+
+    monkeypatch.setattr(upstream, "run_round", rounds.append)
+    monkeypatch.setattr(upstream.asyncio, "sleep", sleep)
+
+    def run():
+        with pytest.raises(Stop):
+            asyncio.run(upstream.loop())
+
+    with ThreadPoolExecutor(max_workers=1) as pool:  # see the test of the app's start above
+        pool.submit(run).result()
+    assert rounds == [0, 1, 2]
+
+
+def test_an_alarm_tells_when_the_checks_stop():
+    terraform = (ROOT / "infra" / "upstream_alarms.tf").read_text()
+    stopped = terraform.split('resource "aws_cloudwatch_metric_alarm" "upstream_checks_stopped"')[1]
+    # It counts the line each round ends with...
+    assert 'pattern        = "\\"upstream_checks_done round=\\""' in terraform
+    # ...over periods that hold several rounds, and no line is the failure.
+    period = int(re.search(r"period\s*=\s*(\d+)", stopped).group(1))
+    assert period >= 3 * upstream.CHECK_INTERVAL_S
+    assert 'comparison_operator = "LessThanThreshold"' in stopped and 'treat_missing_data  = "breaching"' in stopped
+    # No service's alarm counts these lines, and this one counts no failure.
+    assert "upstream_failure" not in "upstream_checks_done round=1 failed=1"

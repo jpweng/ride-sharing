@@ -21,6 +21,9 @@ upstream_failure service=ses source=traffic status=400 error=AccountSuspendedExc
 - `more`: a service that keeps failing gets one line a minute at most; this is how many failures
   were left out since the line before.
 
+Each round of [checks](#the-checks) also ends with a line of its own, whatever it found, to tell
+that the checks are running: `upstream_checks_done round=12 failed=0`.
+
 In production the log goes to CloudWatch Logs (the `app` stream of the log group, see
 [Deploying to AWS](deploying-to-aws.md)), where an alarm per service counts these lines and sends
 an email: see [Alerts](#alerts).
@@ -97,11 +100,16 @@ alarm. The email's subject names the alarm, `ride-sharing-upstream-<service>`.
 A single failed call or check sends nothing for the checked services: outside services have short
 hiccups. The alarms count the site's own failed calls and the failed checks alike.
 
-What they can't tell:
+One more alarm, `ride-sharing-upstream-checks-stopped`, watches the checks themselves: it goes
+off after half an hour without a finished round of checks (no `upstream_checks_done` line in two
+15-minute periods in a row), and emails again when they are back. Without the checks, the alarms
+above only see the site's own calls, and nothing of the services the browsers call. It goes off
+when the app is down or stuck (the site-down alarm then goes off too), and when the checks are
+switched off with `UPSTREAM_CHECKS=off`: it stays in alarm for as long as they are.
 
-- The site itself being down: nothing is logged then, so every alarm says "OK". That is the
-  site-down alarm's business (see [Deploying to AWS](deploying-to-aws.md)).
-- The checks not running (`UPSTREAM_CHECKS=off`): the alarms then only see the site's own calls.
+What the services' alarms can't tell is the site itself being down: nothing is logged then, so
+each of them says "OK". That is the site-down alarm's business (see
+[Deploying to AWS](deploying-to-aws.md)).
 
 Adding a service: its name in `backend/upstream.py`, its line in `local.upstream_services`
 (`infra/upstream_alarms.tf`), then `terraform apply`. A test keeps the two lists the same.

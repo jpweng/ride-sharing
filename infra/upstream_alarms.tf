@@ -86,3 +86,48 @@ resource "aws_cloudwatch_metric_alarm" "upstream_failure" {
   alarm_actions = [aws_sns_topic.alerts[0].arn]
   ok_actions    = each.value == "traffic" ? [] : [aws_sns_topic.alerts[0].arn]
 }
+
+# The checks themselves. Each round of them ends with a line in the log,
+# whatever it found (upstream.run_round):
+#
+#   upstream_checks_done round=12 failed=0
+#
+# Half an hour without one, and the alarm goes off: the app is down or
+# stuck, or the checks are switched off (UPSTREAM_CHECKS). The alarms above
+# then only see the site's own calls, and nothing of the services the
+# browsers call. Here no line is the failure, so missing data is "breaching".
+resource "aws_cloudwatch_log_metric_filter" "upstream_checks_done" {
+  count = local.monitoring_enabled ? 1 : 0
+
+  name           = "${var.project}-upstream-checks-done"
+  log_group_name = aws_cloudwatch_log_group.app.name
+  pattern        = "\"upstream_checks_done round=\""
+
+  metric_transformation {
+    namespace = "${var.project}/upstream"
+    name      = "checks-done"
+    value     = "1"
+    unit      = "Count"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "upstream_checks_stopped" {
+  count = local.monitoring_enabled ? 1 : 0
+
+  alarm_name        = "${var.project}-upstream-checks-stopped"
+  alarm_description = "The checks of the outside services haven't run for half an hour: the app is down or stuck, or UPSTREAM_CHECKS is off. Until they run again, the other upstream alarms only see the site's own calls. Their lines: \"upstream_checks_done\" in the app stream of the log group ${aws_cloudwatch_log_group.app.name}. See docs/outside-services.md."
+
+  namespace   = aws_cloudwatch_log_metric_filter.upstream_checks_done[0].metric_transformation[0].namespace
+  metric_name = aws_cloudwatch_log_metric_filter.upstream_checks_done[0].metric_transformation[0].name
+  statistic   = "Sum"
+
+  # The checks run every five minutes: about three rounds a period.
+  period              = 900
+  evaluation_periods  = 2
+  threshold           = 1
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "breaching"
+
+  alarm_actions = [aws_sns_topic.alerts[0].arn]
+  ok_actions    = [aws_sns_topic.alerts[0].arn]
+}
