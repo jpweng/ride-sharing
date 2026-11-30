@@ -54,11 +54,12 @@ place, from functions of what was asked:
 ```python
 search = Search(page, transit=lambda asked: transit_option(asked["requested_time"][:10]))
 open_ride_page(page)
-set_trip(page, SCUOL, MUSTAIR, when=f"{day(10)}T10:00")
+set_trip(page, SCUOL, MUSTAIR, when=f"{day(10)}T10:00")   # the form, and the Search button
 
 search.hold()                 # from now on a search waits, as with a slow server
 page.fill("#ride-date", day(11))
 assert ticket_days(page) == []
+press_search(page)
 search.release()              # its answers arrive
 ```
 
@@ -85,7 +86,8 @@ and back.
 | File | What a visitor does | Issue |
 | --- | --- | --- |
 | `test_browser_site.py` | opens the pages; a search goes to the server and back | |
-| `test_browser_date_change.py` | changes the date while results show: nothing of the search before can be used, a late answer isn't shown | #91 |
+| `test_browser_date_change.py` | changes the date while results show: nothing of the search before can be used, a late answer isn't shown, and no search starts | #91 |
+| `test_browser_search_button.py` | fills the form in: no search until the Search button or Enter; one search for a trip with its date, hour and minutes; a missing end is said | |
 | `test_browser_asked_time.py` | reads the cards: a trip that leaves before the time asked for says so, and counts the walk to the car | #70 |
 | `test_browser_place_fields.py` | chooses From and To by keyboard: the highlighted place is named to a screen reader, Enter chooses it | #69 |
 | `test_browser_drive_walk.py` | reads a drive's card: it starts when they leave for the pickup and ends when they are there, with the walks as steps | |

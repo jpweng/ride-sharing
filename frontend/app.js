@@ -1398,13 +1398,14 @@ async function loadRecentSearches() {
 // for now (passenger.js).
 let rideTimeChosen = false;
 
-// Both ends of a past search or request, in the form: passenger.js then
-// searches, as for any trip whose two ends are set.
+// Both ends of a past search or request, in the form, and its search
+// (passenger.js: startSearch): the click that led here asked for it.
 function repeatSearch(r) {
   document.getElementById("name-ride-origin").value = r.origin_name;
   document.getElementById("name-ride-destination").value = r.destination_name;
   setPointCoords("ride-origin", r.origin_lat, r.origin_lon, r.origin_name);
   setPointCoords("ride-destination", r.destination_lat, r.destination_lon, r.destination_name);
+  window.dispatchEvent(new CustomEvent("ride:search"));
 }
 
 // The passenger form as an API payload (search or ride request), or null
@@ -1463,15 +1464,13 @@ async function findRide() {
   }
 }
 
-// Searches start by themselves (passenger.js): only the latest one's answer is shown.
+// Only the latest search's answer is shown (passenger.js starts them).
 let searchNumber = 0;
 
 // The results while a search runs: "Searching…", and nothing of the search
-// before. That is also the page from the moment the form changes, before
-// the new search starts (passenger.js: searchSoon): what was found is for
-// another trip or another day, and so are its links and buttons (a ticket
-// on SBB for that day, a seat on that day's drive). An answer still on its
-// way is for that search too: it isn't shown. Returns the new search's number.
+// before, whose answers still on their way aren't shown. (The results of a
+// search already go when the form changes: passenger.js, formChanged.)
+// Returns the new search's number.
 function resultsSearching() {
   hideStatus("ride-status");
   hideStatus("ride-ask-status");

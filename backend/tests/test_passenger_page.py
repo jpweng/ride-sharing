@@ -1,7 +1,7 @@
 """
 The passenger page (docs/passenger-page.md): one card with a From and a To
-field, no search button (the search starts by itself, passenger.js), and
-the map out of the way in passenger mode until it's asked for
+field, the time and a Search button (nothing else starts a search,
+passenger.js), and the map out of the way in passenger mode until it's asked for
 (styles/passenger.css, app.js: openMap). Static checks of the files; the
 behaviour itself runs in the browser.
 """
@@ -17,10 +17,19 @@ RIDE = re.search(r'<section id="page-ride".*?</section>', HTML, re.S).group(0)
 def test_the_form_is_two_fields_and_a_swap_button():
     assert re.findall(r'<input type="text" id="(name-ride-[a-z]+)"', RIDE) == ["name-ride-origin", "name-ride-destination"]
     assert 'id="ride-swap"' in RIDE
-    # Gone: the "Pick on map" buttons, the coordinates, the search button,
-    # the explanation and the list of recent searches.
-    for gone in ("data-role=", "coord-readout", "ride-submit", "ride.searchHint", "ride-recent"):
+    # Gone: the "Pick on map" buttons, the coordinates, the explanation and
+    # the list of recent searches.
+    for gone in ("data-role=", "coord-readout", "ride.searchHint", "ride-recent"):
         assert gone not in RIDE, gone
+
+
+def test_the_search_button_ends_the_form():
+    bar = re.search(r'<div class="trip-bar">(.*)<div class="status-msg" id="ride-status">', RIDE, re.S).group(1)
+    assert bar.index('id="ride-when"') < bar.index('<button type="button" class="submit-btn ride-search" id="ride-search">')
+    # Its word is its name, also where only the magnifying glass shows.
+    assert '<span data-i18n="ride.search">Search</span></button>' in bar
+    texts = {lang: json.loads((FRONTEND / "i18n" / lang / "ride.json").read_text())["ride.search"] for lang in ("en", "de", "fr", "it")}
+    assert texts == {"en": "Search", "de": "Suchen", "fr": "Rechercher", "it": "Cerca"}
 
 
 def test_one_sentence_says_what_the_service_is_until_there_are_results():

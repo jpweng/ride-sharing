@@ -19,6 +19,7 @@
   "ride.recentPlace": "Recent search",
   "ride.requestsLoadFailed": "Failed to load your requests: {error}",
   "ride.requestsTitle": "Your ride requests",
+  "ride.search": "Search",
   "ride.searching": "Searching…",
   "ride.swap": "Swap start and destination",
   "ride.timeKind": "Leave or arrive",

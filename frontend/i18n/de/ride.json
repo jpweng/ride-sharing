@@ -19,6 +19,7 @@
   "ride.recentPlace": "Kürzlich gesucht",
   "ride.requestsLoadFailed": "Ihre Anfragen konnten nicht geladen werden: {error}",
   "ride.requestsTitle": "Ihre Fahrtanfragen",
+  "ride.search": "Suchen",
   "ride.searching": "Suche läuft…",
   "ride.swap": "Start und Ziel tauschen",
   "ride.timeKind": "Abfahrt oder Ankunft",
