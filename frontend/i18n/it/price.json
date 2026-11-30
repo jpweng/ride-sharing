@@ -1,6 +1,7 @@
 {
   "price.amount": "CHF {price}",
   "price.amountApprox": "≈ CHF {price}",
+  "price.amountPlusTicket": "CHF {price} + biglietto",
   "price.perSeat": "CHF {price} per posto",
   "price.rideAndTrain": "auto CHF {ride} + treno CHF {train}",
   "price.rideAndTrainApprox": "auto CHF {ride} + treno ≈ CHF {train}",
@@ -10,5 +11,5 @@
   "price.trainApprox": "treno ≈ CHF {price}",
   "price.trainHint": "Biglietto del treno 2a classe, prezzo intero, per la stessa distanza",
   "price.withPassengers": "{n} passeggeri: CHF {price} ciascuno",
-  "price.withoutTicket": "senza il biglietto del treno"
+  "price.withoutTicket": "biglietto del treno non incluso"
 }

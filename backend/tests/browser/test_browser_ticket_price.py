@@ -63,9 +63,10 @@ def test_a_ride_with_public_transport_without_a_ticket_price_says_what_its_price
     set_trip(page, VEVEY, ZURICH, when=f"{DAY}T16:10")
     card = page.locator("#ride-combined .match-card")
     card.wait_for()
-    # The ride's price alone, said to be without the ticket: no total, and nothing to compare it with.
-    assert card.locator(".trip-amount").inner_text() == "CHF 10.10"
-    assert card.locator(".trip-price-note").inner_text() == "without the train ticket"
+    # No total, and nothing to compare it with: the ride's price "+ ticket",
+    # which can't be taken for the whole trip's next to another card's total.
+    assert card.locator(".trip-amount").inner_text() == "CHF 10.10 + ticket"
+    assert card.locator(".trip-price-note").inner_text() == "the train ticket isn't included"
     assert "train alone" not in card.inner_text()
 
     card.click()

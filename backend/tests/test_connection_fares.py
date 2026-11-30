@@ -10,6 +10,7 @@ The connections are the timetable's answers of 30 November 2026, cut down
 to what the site reads (fixtures/connections/): no test asks the timetable.
 """
 import json
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -201,3 +202,121 @@ def test_a_combined_trip_never_waits_for_the_price_service(monkeypatch):
     assert fares.fare_for_connection(stop, end, connection, wait_s=5)["source"] == "ojp"
     again = combined._leg(candidate, stop, end, [connection])
     assert (again["fare"]["source"], again["fare"]["full_chf"]) == ("ojp", 21.40)
+
+
+# ---------------------------------------------------------------------
+# A connection priced in parts: the service gives one ticket per trip, the
+# cheapest, and where a saver ticket is on sale for every departure asked
+# the ordinary one isn't in its answer. Einsiedeln -> Verbier by the gondola
+# had none on 1 December 2026, while Einsiedeln -> Le Châble (CHF 116.80)
+# and the gondola alone (CHF 6.40) each had their price.
+# ---------------------------------------------------------------------
+EINSIEDELN, LE_CHABLE, VERBIER = "8503283", "8501579", "8530095"
+
+
+def _service(monkeypatch, prices):
+    """The price service answering from `prices` ({(from id, to id): CHF,
+    None for an answer without an ordinary ticket, an exception to fail}).
+    The pairs it was asked for, in order."""
+    asked = []
+
+    def ask(from_station, to_station):
+        pair = (from_station["id"], to_station["id"])
+        asked.append(pair)
+        price = prices.get(pair)
+        if isinstance(price, Exception):
+            raise price
+        return price
+
+    monkeypatch.setenv("OJP_API_KEY", "test-key")
+    monkeypatch.setattr(fares, "ask_ojp_full_fare", ask)
+    return asked
+
+
+def _settled():
+    """Once the lookups running in the background have ended."""
+    for _ in range(200):
+        with fares._cache_lock:
+            if not fares._asking:
+                return
+        time.sleep(0.01)
+    pytest.fail("a lookup is still running")
+
+
+def test_a_leg_says_where_it_ends():
+    legs = _connection("einsiedeln_verbier")["legs"]
+    assert [leg["to_station"]["name"] for leg in legs] == [
+        "Wädenswil", "Zürich HB", "Lausanne", "Martigny", "Le Châble VS", "Verbier (télécabine)",
+    ]
+    assert legs[4]["to_station"] == {"id": LE_CHABLE, "name": "Le Châble VS", "lat": 46.079342, "lon": 7.214864}
+    # Without the stop's number there is nowhere to ask a price from.
+    assert all(leg["to_station"] is None for leg in _connection("visp_zermatt")["legs"])
+
+
+def test_without_an_ordinary_ticket_for_the_whole_trip_its_parts_are_added_up(monkeypatch):
+    asked = _service(monkeypatch, {(EINSIEDELN, VERBIER): None, (EINSIEDELN, LE_CHABLE): 116.80, (LE_CHABLE, VERBIER): 6.40})
+    fare = _fare("einsiedeln_verbier")
+    assert (fare["full_chf"], fare["half_chf"], fare["approximate"], fare["source"]) == (123.20, 61.60, True, "parts")
+    # The whole trip first; then the trains to the valley station, and the gondola from there.
+    assert asked[0] == (EINSIEDELN, VERBIER) and sorted(asked[1:]) == sorted([(EINSIEDELN, LE_CHABLE), (LE_CHABLE, VERBIER)])
+    # Known from then on: nothing more is asked.
+    assert _fare("einsiedeln_verbier")["full_chf"] == 123.20 and len(asked) == 3
+
+
+def test_the_price_for_the_whole_trip_is_taken_when_there_is_one(monkeypatch):
+    asked = _service(monkeypatch, {(EINSIEDELN, VERBIER): 121.00})
+    fare = _fare("einsiedeln_verbier")
+    assert (fare["full_chf"], fare["source"]) == (121.00, "ojp")
+    assert asked == [(EINSIEDELN, VERBIER)]
+
+
+def test_a_part_priced_by_its_distance_falls_back_on_the_tariff(monkeypatch):
+    # Saver tickets only for the trains too: the tariff says what they cost.
+    _service(monkeypatch, {(LE_CHABLE, VERBIER): 6.40})
+    trains = fares.estimate_for_legs(_connection("einsiedeln_verbier")["legs"][:-1])[1]["full_chf"]
+    fare = _fare("einsiedeln_verbier")
+    assert (fare["full_chf"], fare["source"]) == (round(trains + 6.40, 2), "parts")
+
+
+def test_no_price_for_the_cableway_is_no_price_for_the_trip(monkeypatch):
+    # The tariff says nothing about the gondola: no sum without its ticket.
+    _service(monkeypatch, {(EINSIEDELN, LE_CHABLE): 116.80})
+    assert _fare("einsiedeln_verbier") is None
+
+
+def test_a_trip_that_is_one_part_has_nothing_to_add_up(monkeypatch):
+    # Visp -> Zermatt is the mountain railway from end to end.
+    asked = _service(monkeypatch, {})
+    assert _fare("visp_zermatt") is None
+    assert len(asked) == 1
+
+
+def test_the_parts_are_not_asked_for_when_the_service_fails(monkeypatch):
+    # No answer says nothing about the tickets on sale: asking twice more would fail twice more.
+    asked = _service(monkeypatch, {(EINSIEDELN, VERBIER): fares.requests.ConnectionError("down"),
+                                   (EINSIEDELN, LE_CHABLE): 116.80, (LE_CHABLE, VERBIER): 6.40})
+    assert _fare("einsiedeln_verbier") is None
+    _settled()
+    assert asked == [(EINSIEDELN, VERBIER)]
+
+
+def test_without_a_key_nothing_is_asked_and_there_is_no_price(monkeypatch):
+    asked = _service(monkeypatch, {(EINSIEDELN, LE_CHABLE): 116.80, (LE_CHABLE, VERBIER): 6.40})
+    monkeypatch.delenv("OJP_API_KEY")
+    assert _fare("einsiedeln_verbier") is None and asked == []
+
+
+def test_a_combined_trips_leg_gets_the_sum_without_ever_waiting(monkeypatch):
+    # wait_s=0, as combined.py asks: each search takes what is known and
+    # asks for what comes next, in the background.
+    asked = _service(monkeypatch, {(EINSIEDELN, VERBIER): None, (EINSIEDELN, LE_CHABLE): 116.80, (LE_CHABLE, VERBIER): 6.40})
+    stations, connection = _stations("einsiedeln_verbier"), _connection("einsiedeln_verbier")
+
+    def leg_fare():
+        fare = fares.fare_for_connection(*stations, connection, wait_s=0)
+        _settled()
+        return fare
+
+    assert leg_fare() is None and asked == [(EINSIEDELN, VERBIER)]  # the whole trip is asked for
+    assert leg_fare() is None and len(asked) == 3                   # it has no ticket: its parts are
+    assert leg_fare()["full_chf"] == 123.20 and len(asked) == 3     # and they are known

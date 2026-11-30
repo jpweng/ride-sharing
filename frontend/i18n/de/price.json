@@ -1,6 +1,7 @@
 {
   "price.amount": "CHF {price}",
   "price.amountApprox": "≈ CHF {price}",
+  "price.amountPlusTicket": "CHF {price} + Billett",
   "price.perSeat": "CHF {price} pro Platz",
   "price.rideAndTrain": "Mitfahrt CHF {ride} + Zug CHF {train}",
   "price.rideAndTrainApprox": "Mitfahrt CHF {ride} + Zug ≈ CHF {train}",
@@ -10,5 +11,5 @@
   "price.trainApprox": "Bahn ≈ CHF {price}",
   "price.trainHint": "Bahnbillett 2. Klasse, Vollpreis, für die gleiche Strecke",
   "price.withPassengers": "{n} Mitfahrende: je CHF {price}",
-  "price.withoutTicket": "ohne Zugbillett"
+  "price.withoutTicket": "Zugbillett nicht inbegriffen"
 }
