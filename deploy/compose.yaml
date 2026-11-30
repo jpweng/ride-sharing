@@ -22,6 +22,11 @@
 #   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
 #                           paying for a seat with Stripe (optional: nothing is
 #                           charged without both; see docs/payments.md)
+#   OJP_API_KEY, OJP_FARE_API_KEY
+#                           the keys of opentransportdata.swiss's "OJP 2.0"
+#                           and "OJP Fare" products, for the real price of a
+#                           public transport ticket (optional: the distance
+#                           tariff without the first; see docs/train-fares.md)
 #   SERVICE_FEE_PERCENT, SERVICE_FEE_FIXED_CHF
 #                           the service fee added to what a passenger pays
 #                           (optional: no fee without them)
@@ -116,6 +121,11 @@ services:
       # is charged, passenger and driver settle between themselves.
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # The real price of a public transport ticket, from
+      # opentransportdata.swiss (backend/fares.py). Empty: the distance
+      # tariff, and no price on mountain lines.
+      OJP_API_KEY: ${OJP_API_KEY:-}
+      OJP_FARE_API_KEY: ${OJP_FARE_API_KEY:-}
       # The service fee on a paid booking: a share of the ride's price and a
       # fixed part. Empty: no fee.
       SERVICE_FEE_PERCENT: ${SERVICE_FEE_PERCENT:-}

@@ -41,13 +41,28 @@ reliable fares, so there are two sources:
        ZVV, Mobilis, Libero) sell zone tickets inside their area, and a few
        main lines have their own route prices. Saver tickets can be cheaper.
 
-2. The real fare from opentransportdata.swiss, when OJP_API_KEY is set: an
+2. The price from opentransportdata.swiss, when OJP_API_KEY is set: an
    OJP 2.0 trip request between the two stations, then an OJPFare request
    (the beta price service backed by NOVA, the system that sells Swiss
-   tickets) for that trip, 2nd class, adult without travelcard. The cheapest
-   such ticket is taken as the full fare (approximate: false). Any error,
-   timeout or unexpected answer falls back to the distance tariff. Answers
-   are cached per station pair (FARE_CACHE_TTL_S), failures more briefly.
+   tickets) for that trip, 2nd class, adult without travelcard. The
+   ordinary ticket is taken as the full fare, not a saver ticket or a day
+   pass (parse_ojp_full_fare); the service gives only the cheapest ticket
+   of a trip, so several departures are asked for at once (OJP_TRIPS_ASKED). It stays approximate: true: the service is a
+   beta that answers from a test system, and says its prices aren't
+   binding. Answers are cached per station pair (FARE_CACHE_TTL_S),
+   failures more briefly.
+
+   It is never what a search waits for, nor what a bill comes from
+   (docs/train-fares.md):
+     - a price that isn't known yet is asked for in the background, and the
+       search takes it if it is there within OJP_WAIT_S, else the distance
+       tariff, this once;
+     - the requests are counted, and stay well under the limits the
+       service is free of charge below (OJP_MAX_PER_MINUTE, OJP_MAX_PER_DAY);
+     - after OJP_PAUSE_AFTER_FAILURES failures in a row it is left alone for
+       OJP_PAUSE_S;
+     - any error, timeout or unexpected answer falls back to the distance
+       tariff.
 """
 import logging
 import math
@@ -55,7 +70,11 @@ import os
 import threading
 import time
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -251,8 +270,95 @@ FARE_CACHE_TTL_S = 24 * 3600
 FARE_CACHE_FAILURE_TTL_S = 10 * 60
 FARE_CACHE_MAX_ENTRIES = 5000
 
+# How long a search waits for a price that isn't known yet (the service
+# takes about 1.5 s for one). Past that it shows the distance tariff, and
+# the price is there for the next search.
+OJP_WAIT_S = 2.0
+# The service gives one ticket per class for a trip, the cheapest: a saver
+# ticket wherever one is on sale, which is most trains outside the rush
+# hours. The ordinary ticket costs the same on every train, so a price is
+# asked for this many departures at once, from OJP_ASKED_FROM_HOUR on the
+# next working day: some of them have no saver ticket (seen for the four
+# trips of admin.py's check, 30 November 2026).
+OJP_TRIPS_ASKED = 8
+OJP_ASKED_FROM_HOUR = 6
+OJP_LOOKUPS_AT_ONCE = 4
+# The service is free of charge below 50 requests a minute and 20,000 a day
+# for a key, and billed above (opentransportdata.swiss, "Limits and costs").
+# A price is two requests. These stay well under both: past them no price
+# is asked for until the minute or the day (UTC) is over.
+OJP_MAX_PER_MINUTE = 30
+OJP_MAX_PER_DAY = 10_000
+# After this many failures in a row, no request for this long: a service
+# that is down, or whose answers changed, isn't asked again by every search.
+OJP_PAUSE_AFTER_FAILURES = 5
+OJP_PAUSE_S = 15 * 60
+# Tickets that aren't the ordinary one, by the service's product number or
+# name: the day pass it adds to long trips (2361, "Tageskarte zum Halbtax":
+# its documentation says to filter it), other day passes and saver tickets.
+OJP_ORDINARY_TICKET = "125"  # "Streckenbillett"
+OJP_SKIPPED_PRODUCTS = frozenset({"2361"})
+OJP_SKIPPED_NAMES = ("tageskarte", "spar")
+SWISS_TIME = ZoneInfo("Europe/Zurich")
+
 _cache: dict[tuple[str, str], tuple[float, dict | None]] = {}
 _cache_lock = threading.Lock()
+
+
+class _Allowance:
+    """How many requests may still go out: at most `per_minute` in any
+    minute and `per_day` in a day (UTC)."""
+
+    def __init__(self, per_minute: int, per_day: int):
+        self.per_minute, self.per_day = per_minute, per_day
+        self.lock = threading.Lock()
+        self.recent = deque()
+        self.day, self.today = None, 0
+
+    def take(self, requests_wanted: int) -> bool:
+        """Counts `requests_wanted` requests, or says no without counting any."""
+        now, day = time.monotonic(), datetime.now(timezone.utc).date()
+        with self.lock:
+            if day != self.day:
+                self.day, self.today = day, 0
+            while self.recent and self.recent[0] <= now - 60.0:
+                self.recent.popleft()
+            if len(self.recent) + requests_wanted > self.per_minute or self.today + requests_wanted > self.per_day:
+                return False
+            self.recent.extend([now] * requests_wanted)
+            self.today += requests_wanted
+            return True
+
+    def used_today(self) -> int:
+        with self.lock:
+            return self.today if self.day == datetime.now(timezone.utc).date() else 0
+
+
+class _Pause:
+    """Stops asking for `pause_s` after `after` failures in a row."""
+
+    def __init__(self, after: int, pause_s: float):
+        self.after, self.pause_s = after, pause_s
+        self.lock = threading.Lock()
+        self.failures, self.until = 0, 0.0
+
+    def paused(self) -> bool:
+        with self.lock:
+            return time.monotonic() < self.until
+
+    def record(self, ok: bool) -> None:
+        with self.lock:
+            self.failures = 0 if ok else self.failures + 1
+            if self.failures >= self.after:
+                self.failures, self.until = 0, time.monotonic() + self.pause_s
+                logger.warning("OJP fares: %d failures in a row, paused for %d min", self.after, self.pause_s // 60)
+
+
+_allowance = _Allowance(OJP_MAX_PER_MINUTE, OJP_MAX_PER_DAY)
+_pause = _Pause(OJP_PAUSE_AFTER_FAILURES, OJP_PAUSE_S)
+_lookups = ThreadPoolExecutor(max_workers=OJP_LOOKUPS_AT_ONCE, thread_name_prefix="ojp-fares")
+# The prices being asked for right now, by station pair: asked for once.
+_asking: dict[tuple[str, str], Future] = {}
 
 
 def _api_key() -> str | None:
@@ -283,73 +389,123 @@ def _post_xml(url: str, key: str, body: str) -> ET.Element:
     return ET.fromstring(resp.content)
 
 
-def _service_request(payload: ET.Element) -> str:
+def _service_request(*payloads: ET.Element) -> str:
     root = ET.Element(_q(OJP_NS, "OJP"), {"version": "2.0"})
     service = ET.SubElement(ET.SubElement(root, _q(OJP_NS, "OJPRequest")), _q(SIRI_NS, "ServiceRequest"))
     ET.SubElement(service, _q(SIRI_NS, "RequestTimestamp")).text = _now_utc()
     ET.SubElement(service, _q(SIRI_NS, "RequestorRef")).text = OJP_REQUESTOR_REF
-    service.append(payload)
+    service.extend(payloads)
     return ET.tostring(root, encoding="unicode", xml_declaration=True)
 
 
-def ojp_trip_request_xml(from_id: str, to_id: str, when_iso: str | None = None) -> str:
+def price_check_time(now: datetime | None = None) -> str:
+    """When the departures a price is asked for start: OJP_ASKED_FROM_HOUR
+    on the next working day, in Swiss time ("2026-12-01T06:00:00"). Always
+    ahead: the service prices no trip that has left."""
+    day = (now or datetime.now(SWISS_TIME)).date() + timedelta(days=1)
+    while day.weekday() >= 5:  # Saturday, Sunday
+        day += timedelta(days=1)
+    return f"{day.isoformat()}T{OJP_ASKED_FROM_HOUR:02d}:00:00"
+
+
+def _utc(when_iso: str) -> str:
+    """A time as OJP wants it, "2026-12-11T09:00:00Z". One without an offset
+    is Swiss time (the searches'); OJP reads anything else as now."""
+    when = datetime.fromisoformat(when_iso)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=SWISS_TIME)
+    return when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def ojp_trip_request_xml(from_id: str, to_id: str, when_iso: str | None = None,
+                         from_name: str | None = None, to_name: str | None = None, results: int = 1) -> str:
     request = ET.Element(_q(OJP_NS, "OJPTripRequest"))
     ET.SubElement(request, _q(SIRI_NS, "RequestTimestamp")).text = _now_utc()
-    for tag, stop_id in (("Origin", from_id), ("Destination", to_id)):
+    for tag, stop_id, name in (("Origin", from_id, from_name), ("Destination", to_id, to_name)):
         place = ET.SubElement(ET.SubElement(request, _q(OJP_NS, tag)), _q(OJP_NS, "PlaceRef"))
         ET.SubElement(place, _q(SIRI_NS, "StopPointRef")).text = str(stop_id)
+        # The schema wants a name next to the reference; the reference decides.
+        ET.SubElement(ET.SubElement(place, _q(OJP_NS, "Name")), _q(OJP_NS, "Text")).text = name or "n/a"
     if when_iso:
         try:
-            # Naive times are Swiss local time; OJP accepts an offset-less local time.
-            ET.SubElement(request.find(_q(OJP_NS, "Origin")), _q(OJP_NS, "DepArrTime")).text = (
-                datetime.fromisoformat(when_iso).replace(tzinfo=None).isoformat(timespec="seconds")
-            )
+            ET.SubElement(request.find(_q(OJP_NS, "Origin")), _q(OJP_NS, "DepArrTime")).text = _utc(when_iso)
         except ValueError:
             pass
     params = ET.SubElement(request, _q(OJP_NS, "Params"))
-    ET.SubElement(params, _q(OJP_NS, "NumberOfResults")).text = "1"
+    ET.SubElement(params, _q(OJP_NS, "NumberOfResults")).text = str(results)
+    # The timetable as planned: a price doesn't depend on today's delays.
+    ET.SubElement(params, _q(OJP_NS, "UseRealtimeData")).text = "none"
     ET.SubElement(params, _q(OJP_NS, "IncludeIntermediateStops")).text = "true"
     return _service_request(request)
 
 
-def ojp_fare_request_xml(trip: ET.Element) -> str:
-    request = ET.Element(_q(OJP_NS, "OJPFareRequest"))
-    ET.SubElement(request, _q(SIRI_NS, "RequestTimestamp")).text = _now_utc()
-    ET.SubElement(request, _q(OJP_NS, "TripFareRequest")).append(trip)
-    params = ET.SubElement(request, _q(OJP_NS, "Params"))
-    ET.SubElement(params, _q(OJP_NS, "FareAuthorityFilter")).text = "ch:1:NOVA"
-    ET.SubElement(params, _q(OJP_NS, "PassengerCategory")).text = "Adult"
-    ET.SubElement(params, _q(OJP_NS, "FareClass")).text = "secondClass"
-    traveller = ET.SubElement(params, _q(OJP_NS, "Traveller"))
-    ET.SubElement(traveller, _q(OJP_NS, "PassengerCategory")).text = "Adult"
-    return _service_request(request)
+def ojp_fare_request_xml(*trips: ET.Element) -> str:
+    """One request for the prices of several trips: a fare request each."""
+    requests_ = []
+    for trip in trips:
+        request = ET.Element(_q(OJP_NS, "OJPFareRequest"))
+        ET.SubElement(request, _q(SIRI_NS, "RequestTimestamp")).text = _now_utc()
+        ET.SubElement(request, _q(OJP_NS, "TripFareRequest")).append(trip)
+        params = ET.SubElement(request, _q(OJP_NS, "Params"))
+        ET.SubElement(params, _q(OJP_NS, "FareAuthorityFilter")).text = "ch:1:NOVA"
+        ET.SubElement(params, _q(OJP_NS, "PassengerCategory")).text = "Adult"
+        ET.SubElement(params, _q(OJP_NS, "FareClass")).text = "secondClass"
+        traveller = ET.SubElement(params, _q(OJP_NS, "Traveller"))
+        ET.SubElement(traveller, _q(OJP_NS, "PassengerCategory")).text = "Adult"
+        # No travelcard, said as an empty list of them. Without a traveller
+        # the service prices for a half-fare card, and with a traveller that
+        # has no such list it fails (HTTP 500, seen 30 November 2026).
+        ET.SubElement(traveller, _q(OJP_NS, "EntitlementProducts"))
+        requests_.append(request)
+    return _service_request(*requests_)
 
 
 def parse_ojp_full_fare(delivery: ET.Element) -> float | None:
     """
-    The full fare in an OJPFare delivery: per part of the trip
-    (TripFareResult, from leg to leg), the cheapest 2nd class ticket that
-    needs no travelcard. A result covering the whole trip wins; otherwise
-    the parts are added up. None if there's no usable price.
+    The full fare in an OJPFare delivery, which prices one trip or several
+    departures of the same trip (a FareResult each): the lowest of what
+    each one costs with an ordinary ticket (_trip_full_fare). None when none
+    of them has one.
     """
-    parts: dict[tuple[str, str], float] = {}
-    for result in delivery.iter(_q(OJP_NS, "TripFareResult")):
-        span = (result.findtext(_q(OJP_NS, "FromLegIdRef"), ""), result.findtext(_q(OJP_NS, "ToLegIdRef"), ""))
-        for product in result.iter(_q(OJP_NS, "FareProduct")):
-            if product.find(_q(OJP_NS, "RequiredCard")) is not None:
+    results = list(delivery.iter(_q(OJP_NS, "FareResult"))) or [delivery]
+    prices = [price for result in results if (price := _trip_full_fare(result)) is not None]
+    return min(prices) if prices else None
+
+
+def _trip_full_fare(result: ET.Element) -> float | None:
+    """
+    What one trip costs: per part of it (TripFareResult, from leg to leg),
+    the ordinary 2nd class ticket that needs no travelcard
+    (OJP_ORDINARY_TICKET), else the cheapest ticket that is neither a day
+    pass nor a saver ticket (a fare network's single ticket). A result
+    covering the whole trip wins; otherwise the parts are added up. None if
+    there's no usable price. Reads the names of OJP 2.0 and those of OJP 1.0
+    (FromTripLegIdRef, TravelClass "second").
+    """
+    def text(element: ET.Element, *tags: str) -> str:
+        # Stripped: the service writes "secondClass " with a space after it.
+        return next((found.strip() for tag in tags if (found := element.findtext(_q(OJP_NS, tag)))), "")
+
+    parts: dict[tuple[str, str], tuple[bool, float]] = {}
+    for trip_result in result.iter(_q(OJP_NS, "TripFareResult")):
+        span = (text(trip_result, "FromLegIdRef", "FromTripLegIdRef"), text(trip_result, "ToLegIdRef", "ToTripLegIdRef"))
+        for product in trip_result.iter(_q(OJP_NS, "FareProduct")):
+            if text(product, "RequiredCard"):
                 continue  # Halbtax and other travelcard prices
-            fare_class = product.findtext(_q(OJP_NS, "FareClass"))
-            if fare_class and fare_class != "secondClass":
+            if text(product, "FareClass", "TravelClass") not in ("", "secondClass", "second"):
                 continue
-            currency = product.findtext(_q(OJP_NS, "Currency"))
-            if currency and currency != "CHF":
+            if text(product, "Currency") not in ("", "CHF"):
+                continue
+            number, name = text(product, "FareProductId"), text(product, "FareProductName").lower()
+            if number in OJP_SKIPPED_PRODUCTS or any(word in name for word in OJP_SKIPPED_NAMES):
                 continue
             try:
-                price = float(product.findtext(_q(OJP_NS, "Price"), ""))
+                price = float(text(product, "Price"))
             except ValueError:
                 continue
             if price > 0:
-                parts[span] = min(price, parts.get(span, math.inf))
+                # The ordinary ticket before any other; then the cheapest.
+                parts[span] = min((number != OJP_ORDINARY_TICKET, price), parts.get(span, (True, math.inf)))
     if not parts:
         return None
 
@@ -359,67 +515,134 @@ def parse_ojp_full_fare(delivery: ET.Element) -> float | None:
     first = min((span[0] for span in parts), key=leg_order)
     last = max((span[1] for span in parts), key=leg_order)
     if (first, last) in parts:
-        return round(parts[(first, last)], 2)
-    return round(sum(parts.values()), 2)
+        return round(parts[(first, last)][1], 2)
+    return round(sum(price for _, price in parts.values()), 2)
 
 
-def ojp_full_fare(from_id: str, to_id: str, when_iso: str | None = None) -> float | None:
-    """The real 2nd class full fare between two stations (by id), or None
-    without an API key or on any error."""
-    key = _api_key()
-    if not key or not from_id or not to_id:
-        return None
+def ojp_trips(from_station: dict, to_station: dict) -> list[ET.Element]:
+    """The departures a price is asked for: OJP_TRIPS_ASKED trips between
+    two stations ({id, name}) from price_check_time() on."""
+    answer = _post_xml(OJP_TRIP_URL, _api_key(), ojp_trip_request_xml(
+        from_station["id"], to_station["id"], price_check_time(), from_station.get("name"), to_station.get("name"),
+        results=OJP_TRIPS_ASKED,
+    ))
+    return list(answer.iter(_q(OJP_NS, "Trip")))
+
+
+def ojp_fare_delivery(trips: list[ET.Element]) -> ET.Element | None:
+    """The service's prices for those trips, in one request. None when it
+    has none for any of them: it then answers HTTP 400, "There was no valid
+    NOVA response" (seen 30 November 2026), which is no failure of its own."""
     try:
-        trips = _post_xml(OJP_TRIP_URL, key, ojp_trip_request_xml(from_id, to_id, when_iso))
-        trip = next(trips.iter(_q(OJP_NS, "Trip")), None)
-        if trip is None:
+        return _post_xml(OJP_FARE_URL, _fare_api_key(), ojp_fare_request_xml(*trips))
+    except requests.HTTPError as err:
+        if err.response is not None and err.response.status_code == 400:
             return None
-        delivery = _post_xml(OJP_FARE_URL, _fare_api_key(), ojp_fare_request_xml(trip))
-        return parse_ojp_full_fare(delivery)
-    except (requests.RequestException, ET.ParseError, ValueError) as err:
-        logger.warning("OJP fare %s -> %s failed: %s", from_id, to_id, err)
-        return None
+        raise
 
 
-def _cached_ojp_full_fare(from_id: str, to_id: str, when_iso: str | None) -> float | None:
-    key = (str(from_id), str(to_id))
-    now = time.monotonic()
-    with _cache_lock:
-        hit = _cache.get(key)
-        if hit and hit[0] > now:
-            return hit[1]
-    full = ojp_full_fare(from_id, to_id, when_iso)
-    ttl = FARE_CACHE_TTL_S if full is not None else FARE_CACHE_FAILURE_TTL_S
-    with _cache_lock:
-        if len(_cache) >= FARE_CACHE_MAX_ENTRIES:
-            for old in [k for k, (expires, _) in _cache.items() if expires <= now] or list(_cache)[: len(_cache) // 2]:
-                _cache.pop(old, None)
-        _cache[key] = (now + ttl, full)
+def ask_ojp_full_fare(from_station: dict, to_station: dict) -> float | None:
+    """The 2nd class full fare between two stations ({id, name}) as the
+    service gives it now: two requests, no cache, no counting. None when it
+    knows no trip or no usable price; raises what a failed request or an
+    unreadable answer raises. Not for the time of a search: an ordinary
+    ticket costs the same all day, and is easier to find in the morning
+    (OJP_TRIPS_ASKED)."""
+    trips = ojp_trips(from_station, to_station)
+    delivery = ojp_fare_delivery(trips) if trips else None
+    return parse_ojp_full_fare(delivery) if delivery is not None else None
+
+
+def _look_up(key: tuple[str, str], from_station: dict, to_station: dict) -> float | None:
+    """In the background: asks for a price and keeps the answer, a failure
+    or no price more briefly."""
+    full = None
+    try:
+        full = ask_ojp_full_fare(from_station, to_station)
+        _pause.record(True)
+    except (requests.RequestException, ET.ParseError, ValueError, KeyError) as err:
+        logger.warning("OJP fare %s -> %s failed: %s", key[0], key[1], err)
+        _pause.record(False)
+    finally:
+        now = time.monotonic()
+        ttl = FARE_CACHE_TTL_S if full is not None else FARE_CACHE_FAILURE_TTL_S
+        with _cache_lock:
+            if len(_cache) >= FARE_CACHE_MAX_ENTRIES:
+                for old in [k for k, (expires, _) in _cache.items() if expires <= now] or list(_cache)[: len(_cache) // 2]:
+                    _cache.pop(old, None)
+            _cache[key] = (now + ttl, full)
+            _asking.pop(key, None)
     return full
 
 
+def _asked_for(key: tuple[str, str], from_station: dict, to_station: dict) -> Future | None:
+    """The lookup of a price that isn't known: the one already running, or
+    a new one. None when none may start now (the service is left alone
+    after failures, or enough requests went out for this minute or day)."""
+    with _cache_lock:
+        running = _asking.get(key)
+        if running:
+            return running
+        if _pause.paused() or not _allowance.take(2):  # a trip request and a fare request
+            return None
+        _asking[key] = _lookups.submit(_look_up, key, from_station, to_station)
+        return _asking[key]
+
+
+def _ojp_fare(from_station: dict, to_station: dict, wait_s: float | None = OJP_WAIT_S) -> dict | None:
+    """The service's price between two stations when it is known, or comes
+    within `wait_s` of being asked for; None otherwise, and the lookup goes
+    on for the next time. `wait_s` None: only a price already known, nothing
+    is asked."""
+    if not (_api_key() and from_station.get("id") and to_station.get("id")):
+        return None
+    key = (str(from_station["id"]), str(to_station["id"]))
+    with _cache_lock:
+        hit = _cache.get(key)
+    if hit and hit[0] > time.monotonic():
+        full = hit[1]
+    elif wait_s is None:
+        return None
+    else:
+        lookup = _asked_for(key, from_station, to_station)
+        if lookup is None:
+            return None
+        try:
+            full = lookup.result(timeout=wait_s)
+        except FutureTimeout:
+            return None
+    # Not a binding price: the service says so itself.
+    return _fare(full, "ojp", True) if full is not None else None
+
+
 def clear_cache() -> None:
+    """Forgets the prices, and what was counted: as when the server starts."""
+    global _allowance, _pause
+    with _cache_lock:
+        running = list(_asking.values())
+    for lookup in running:  # they write to the cache when they end
+        try:
+            lookup.result(timeout=OJP_TIMEOUT_S * 2 + 1)
+        except Exception:  # noqa: BLE001 - whatever it ended with, it has ended
+            pass
     with _cache_lock:
         _cache.clear()
+        _asking.clear()
+    _allowance = _Allowance(OJP_MAX_PER_MINUTE, OJP_MAX_PER_DAY)
+    _pause = _Pause(OJP_PAUSE_AFTER_FAILURES, OJP_PAUSE_S)
 
 
 def fare_between_stations(from_station: dict, to_station: dict, when_iso: str | None = None) -> dict | None:
     """
     Train fare between two stations ({id, name, lat, lon}, as transit.py
-    resolves them): the real fare from OJP when configured and it answers,
-    else the distance tariff on the straight-line distance between them.
+    resolves them): the price from OJP when configured and it answers in
+    time, else the distance tariff on the straight-line distance between them.
+    `when_iso`, the time of the trip, changes nothing: a ticket costs the
+    same all day.
     """
     if not from_station or not to_station:
         return None
-    return _ojp_fare(from_station, to_station, when_iso) or _straight_line_fare(from_station, to_station)
-
-
-def _ojp_fare(from_station: dict, to_station: dict, when_iso: str | None) -> dict | None:
-    if _api_key() and from_station.get("id") and to_station.get("id"):
-        full = _cached_ojp_full_fare(from_station["id"], to_station["id"], when_iso)
-        if full is not None:
-            return _fare(full, "ojp", False)
-    return None
+    return _ojp_fare(from_station, to_station) or _straight_line_fare(from_station, to_station)
 
 
 def _straight_line_fare(from_station: dict, to_station: dict) -> dict | None:
@@ -430,20 +653,22 @@ def _straight_line_fare(from_station: dict, to_station: dict) -> dict | None:
     return fare_for_straight_km(straight_km)
 
 
-def fare_for_connection(from_station: dict, to_station: dict, connection: dict, when_iso: str | None = None) -> dict | None:
+def fare_for_connection(from_station: dict, to_station: dict, connection: dict, when_iso: str | None = None,
+                        wait_s: float | None = OJP_WAIT_S) -> dict | None:
     """
     What a ticket costs for a connection between two stations (a connection
-    as transit.get_connections gives them): the real fare from OJP when
-    configured and it answers, else the distance tariff along the
-    connection's legs (estimate_for_legs). None when a leg isn't priced by
-    its distance: no figure is better than one three times too low, and the
-    connection's link opens the ticket shop. Without the legs' distances,
-    the tariff on the straight line between the two stations, as
-    fare_between_stations.
+    as transit.get_connections gives them): the price from OJP when
+    configured and known, or there within `wait_s` (_ojp_fare), else the
+    distance tariff along the connection's legs (estimate_for_legs). None
+    when a leg isn't priced by its distance: no figure is better than one
+    three times too low, and the connection's link opens the ticket shop.
+    Without the legs' distances, the tariff on the straight line between
+    the two stations, as fare_between_stations. `when_iso`, the time of the
+    connection, changes nothing: a ticket costs the same all day.
     """
     if not from_station or not to_station:
         return None
-    real = _ojp_fare(from_station, to_station, when_iso)
+    real = _ojp_fare(from_station, to_station, wait_s)
     if real:
         return real
     known, fare = estimate_for_legs((connection or {}).get("legs") or [])

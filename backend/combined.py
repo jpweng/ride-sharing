@@ -478,7 +478,9 @@ def _leg(candidate: dict, stop: dict, end_station: dict, connections: list[dict]
     """The public transport part of a candidate: {from_station, to_station,
     stop, connection, fare, starts, arrives}, with the one of `connections`
     (between `stop` and `end_station`, the stop of the passenger's own end)
-    that fits the car's time; None when none does."""
+    that fits the car's time; None when none does. Its fare never waits for
+    the price service: a price that isn't known yet is asked for, for the
+    next search (fares.py), and this one has the distance tariff."""
     shape, part = candidate["shape"], candidate["part"]
     change, max_wait = timedelta(minutes=TRANSFER_MIN), timedelta(minutes=MAX_WAIT_MIN)
     if shape == RIDE_FIRST:
@@ -499,7 +501,7 @@ def _leg(candidate: dict, stop: dict, end_station: dict, connections: list[dict]
         starts, arrives = _naive(best["departure"]), part["dropoff"]["time"]
     return {
         "from_station": stations[0]["name"], "to_station": stations[1]["name"], "stop": stop,
-        "connection": best, "fare": fares.fare_for_connection(stations[0], stations[1], best, best["departure"]),
+        "connection": best, "fare": fares.fare_for_connection(stations[0], stations[1], best, best["departure"], wait_s=0),
         "starts": starts, "arrives": arrives,
     }
 

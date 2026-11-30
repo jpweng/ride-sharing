@@ -141,9 +141,9 @@ def test_without_the_legs_distances_the_straight_line_is_all_there_is():
 
 def test_the_real_fare_is_given_on_a_mountain_line_too(monkeypatch):
     monkeypatch.setenv("OJP_API_KEY", "test-key")
-    monkeypatch.setattr(fares, "_cached_ojp_full_fare", lambda from_id, to_id, when: 37.60)
+    monkeypatch.setattr(fares, "ask_ojp_full_fare", lambda from_station, to_station: 37.60)
     fare = _fare("scuol_tarasp_mustair")
-    assert (fare["full_chf"], fare["half_chf"], fare["approximate"], fare["source"]) == (37.60, 18.80, False, "ojp")
+    assert (fare["full_chf"], fare["half_chf"], fare["approximate"], fare["source"]) == (37.60, 18.80, True, "ojp")
 
 
 def test_a_search_gives_public_transport_without_a_price_there(monkeypatch):
@@ -174,3 +174,30 @@ def test_the_public_transport_part_of_a_combined_trip_is_priced_the_same_way():
     mountain = leg("scuol_tarasp_mustair")
     assert mountain["connection"]["departure"].startswith("2026-12-11T10:33") and mountain["fare"] is None
     assert leg("lausanne_geneve")["fare"]["full_chf"] == 23.80
+
+
+def test_a_combined_trip_never_waits_for_the_price_service(monkeypatch):
+    # The search has a few seconds for all its timetable lookups: the leg
+    # takes the price if it is known, asks for it otherwise, and goes on.
+    import threading
+
+    answer = threading.Event()
+
+    def ask(from_station, to_station):
+        assert answer.wait(timeout=10)
+        return 21.40
+
+    monkeypatch.setenv("OJP_API_KEY", "test-key")
+    monkeypatch.setattr(fares, "ask_ojp_full_fare", ask)
+    connection = _connection("lausanne_geneve")
+    leaves = datetime.fromisoformat(connection["departure"]).replace(tzinfo=None)
+    candidate = {"shape": combined.RIDE_FIRST, "part": {"pickup": {"time": leaves - timedelta(minutes=45)},
+                                                        "dropoff": {"time": leaves - timedelta(minutes=15)}}}
+    stop, end = _stations("lausanne_geneve")
+
+    first = combined._leg(candidate, stop, end, [connection])  # returns while the service hasn't answered
+    assert (first["fare"]["source"], first["fare"]["full_chf"]) == ("t601", 23.80)
+    answer.set()
+    assert fares.fare_for_connection(stop, end, connection, wait_s=5)["source"] == "ojp"
+    again = combined._leg(candidate, stop, end, [connection])
+    assert (again["fare"]["source"], again["fare"]["full_chf"]) == ("ojp", 21.40)

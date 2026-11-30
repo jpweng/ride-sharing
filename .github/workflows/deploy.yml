@@ -95,6 +95,11 @@ jobs:
           # empty until the repo secrets exist, and nothing is charged.
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          # The real price of a public transport ticket (optional, see
+          # docs/train-fares.md): empty until the repo secret exists, and the
+          # site shows the distance tariff.
+          OJP_API_KEY: ${{ secrets.OJP_API_KEY }}
+          OJP_FARE_API_KEY: ${{ secrets.OJP_FARE_API_KEY }}
           # The service fee (optional, see docs/payments.md). Secrets, so that
           # this public log doesn't show the values. Empty: no fee.
           SERVICE_FEE_PERCENT: ${{ secrets.SERVICE_FEE_PERCENT }}
@@ -127,6 +132,8 @@ jobs:
           ENV_FILE=$(printf '%s\nSTRIPE_SECRET_KEY=%s\nSTRIPE_WEBHOOK_SECRET=%s\n' "$ENV_FILE" "$STRIPE_SECRET_KEY" "$STRIPE_WEBHOOK_SECRET")
           # SERVICE_FEE_PERCENT, SERVICE_FEE_FIXED_CHF: optional repo secrets, from the step's env too.
           ENV_FILE=$(printf '%s\nSERVICE_FEE_PERCENT=%s\nSERVICE_FEE_FIXED_CHF=%s\n' "$ENV_FILE" "$SERVICE_FEE_PERCENT" "$SERVICE_FEE_FIXED_CHF")
+          # OJP_API_KEY, OJP_FARE_API_KEY: optional repo secrets, from the step's env too.
+          ENV_FILE=$(printf '%s\nOJP_API_KEY=%s\nOJP_FARE_API_KEY=%s\n' "$ENV_FILE" "$OJP_API_KEY" "$OJP_FARE_API_KEY")
           # Files travel base64-encoded inside the SSM command.
           PARAMS=$(jq -n \
             --arg compose "$(base64 -w0 deploy/compose.yaml)" \
