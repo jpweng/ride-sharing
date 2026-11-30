@@ -82,6 +82,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 import matching
+import upstream
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -384,14 +385,16 @@ def _now_utc() -> str:
 
 
 def _post_xml(url: str, key: str, body: str) -> ET.Element:
-    resp = requests.post(
-        url,
-        data=body.encode("utf-8"),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/xml; charset=utf-8"},
-        timeout=OJP_TIMEOUT_S,
-    )
-    resp.raise_for_status()
-    return ET.fromstring(resp.content)
+    # A failure is recorded (upstream.py), then raised.
+    with upstream.watched(upstream.OJP, unreadable=(ET.ParseError,)):
+        resp = requests.post(
+            url,
+            data=body.encode("utf-8"),
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/xml; charset=utf-8"},
+            timeout=OJP_TIMEOUT_S,
+        )
+        resp.raise_for_status()
+        return ET.fromstring(resp.content)
 
 
 def _service_request(*payloads: ET.Element) -> str:

@@ -20,6 +20,7 @@ from functools import cache
 from html import escape  # noqa: F401 (also for reports.py)
 
 import translations
+import upstream
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -45,6 +46,14 @@ class ConsoleBackend:
         self.outbox.append(email)
         logger.info("Email (not sent, EMAIL_BACKEND=console) to %s%s: %s\n%s",
                     to, f", reply to {reply_to}" if reply_to else "", subject, text)
+
+
+# SES's errors that stop every email, not this one: recorded as a failure
+# of the service (upstream.py), like the ones its HTTP status tells.
+SES_STOPPED = (
+    "AccountSuspendedException", "SendingPausedException", "LimitExceededException",
+    "MailFromDomainNotVerifiedException",
+)
 
 
 class SesBackend:
@@ -76,6 +85,7 @@ class SesBackend:
                 }},
             )
         except (BotoCoreError, ClientError) as e:
+            upstream.aws_failed(upstream.SES, e, codes=SES_STOPPED)
             raise EmailError(str(e)) from e
 
 

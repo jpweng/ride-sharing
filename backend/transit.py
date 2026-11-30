@@ -33,6 +33,7 @@ from urllib.parse import urlencode
 import fares
 import matching
 import operators
+import upstream
 
 # TRANSPORT_API_URL points it elsewhere, e.g. at the load test's stand-in
 # (loadtest/stub_upstreams.py), which must never load the real API.
@@ -123,6 +124,15 @@ POI_STATION_MAX_M = 500.0
 SBB_TIMETABLE_URL = "https://www.sbb.ch/en"
 
 
+def ask(resource: str, params: dict) -> dict:
+    """One question to the API ("locations", "connections"), and its answer.
+    Raises when it fails, after recording it (upstream.py)."""
+    with upstream.watched(upstream.TRANSIT):
+        resp = requests.get(f"{TRANSPORT_API_BASE}/{resource}", params=params, timeout=REQUEST_TIMEOUT_S)
+        resp.raise_for_status()
+        return resp.json()
+
+
 def _nearby_stops(lat: float, lon: float) -> list[dict]:
     """
     Real public transport stops near a coordinate, closest first.
@@ -137,22 +147,16 @@ def _nearby_stops(lat: float, lon: float) -> list[dict]:
     Raises on network/parse errors; callers fail soft. Cached by the
     coordinate rounded to ~10 m.
     """
-    def ask() -> list[dict]:
-        resp = requests.get(
-            f"{TRANSPORT_API_BASE}/locations",
-            params={"x": lat, "y": lon, "type": "coordinate"},
-            timeout=REQUEST_TIMEOUT_S,
-        )
-        resp.raise_for_status()
+    def answer() -> list[dict]:
         stops = []
-        for station in resp.json().get("stations", []):
+        for station in ask("locations", {"x": lat, "y": lon, "type": "coordinate"}).get("stations", []):
             coordinate = station.get("coordinate") or {}
             if not station.get("id") or coordinate.get("x") is None or coordinate.get("y") is None:
                 continue
             stops.append(station)
         return stops
 
-    return _cache.fetch(("stops", round(lat, 4), round(lon, 4)), ask, STOPS_TTL_S)
+    return _cache.fetch(("stops", round(lat, 4), round(lon, 4)), answer, STOPS_TTL_S)
 
 
 def _named_station(station: dict, distance_m: float | None) -> dict:
@@ -180,16 +184,10 @@ def nearest_named_station(lat: float, lon: float) -> dict | None:
 
 
 def _search_stations(query: str) -> list[dict]:
-    def ask() -> list[dict]:
-        resp = requests.get(
-            f"{TRANSPORT_API_BASE}/locations",
-            params={"query": query, "type": "station"},
-            timeout=REQUEST_TIMEOUT_S,
-        )
-        resp.raise_for_status()
-        return resp.json().get("stations", [])
+    def answer() -> list[dict]:
+        return ask("locations", {"query": query, "type": "station"}).get("stations", [])
 
-    return _cache.fetch(("search", query), ask, STOPS_TTL_S)
+    return _cache.fetch(("search", query), answer, STOPS_TTL_S)
 
 
 # geo.admin's canton after a town's name: "Bern (BE)". Anchored at the end
@@ -332,13 +330,11 @@ def get_connections(
         except ValueError:
             pass
 
-    def ask() -> list[dict]:
-        resp = requests.get(f"{TRANSPORT_API_BASE}/connections", params=params, timeout=REQUEST_TIMEOUT_S)
-        resp.raise_for_status()
-        return _simplified(resp.json().get("connections", []), limit)
+    def answer() -> list[dict]:
+        return _simplified(ask("connections", params).get("connections", []), limit)
 
     try:
-        return _cache.fetch(("connections", tuple(sorted(params.items()))), ask, CONNECTIONS_TTL_S)
+        return _cache.fetch(("connections", tuple(sorted(params.items()))), answer, CONNECTIONS_TTL_S)
     except (requests.RequestException, ValueError, KeyError):
         return []
 

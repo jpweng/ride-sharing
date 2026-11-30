@@ -82,6 +82,8 @@ Optional repo variable: `EMAIL_NOTIFICATIONS`, `off` to stop the emails about no
 Optional repo variable: `REPORTS_EMAIL`, the address users' reports of a problem are emailed to
 (see [Ratings and reports](ratings-and-reports.md)); unset, they are only logged and listed by
 `admin.py reports`.
+Optional repo variable: `UPSTREAM_CHECKS`, `off` to stop the five-minute checks of the outside
+services (see [Outside services](outside-services.md)); unset or `on`, they run.
 
 Optional repo **secret**: `CONTACT_EMAIL`, the address the contact form's messages are emailed to
 (see [The contact page](contact.md)); unset, the contact page says the form isn't available. A

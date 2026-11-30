@@ -35,6 +35,10 @@
 #                           sign-in with Google and Apple (optional: each is
 #                           offered only once all of its settings are there;
 #                           see docs/social-login.md)
+#   UPSTREAM_CHECKS         "on" (default when empty) or "off": every five
+#                           minutes, a small question to each outside service
+#                           the site depends on, the failures in the log (see
+#                           docs/outside-services.md)
 #
 # Memory limits (the server has 2 GiB, see infra/variables.tf; the OS and
 # Docker take ~350 MB): the app peaked at ~260 MB in the load test
@@ -137,6 +141,10 @@ services:
       APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
       APPLE_KEY_ID: ${APPLE_KEY_ID:-}
       APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
+      # The outside services the site depends on are asked a small question
+      # every five minutes, and the failures logged (backend/upstream.py):
+      # "on" (default when empty) or "off".
+      UPSTREAM_CHECKS: ${UPSTREAM_CHECKS:-on}
     volumes:
       - type: bind
         source: /data/app
