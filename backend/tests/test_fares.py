@@ -151,6 +151,32 @@ def test_ojp_fare_is_the_ordinary_second_class_ticket_without_a_travelcard(ojp):
     ns = {"ojp": fares.OJP_NS}
     assert request.find(".//ojp:TripFareRequest/ojp:Trip/ojp:Id", ns).text == "T1"
     assert request.find(".//ojp:Params/ojp:FareClass", ns).text == "secondClass"
+    # An adult without a travelcard: the list of cards is there, and empty.
+    # (No traveller: half-fare prices. A traveller without the list: the service fails.)
+    traveller = request.find(".//ojp:Params/ojp:Traveller", ns)
+    assert [child.tag.split("}")[1] for child in traveller] == ["PassengerCategory", "EntitlementProducts"]
+    assert len(traveller.find("ojp:EntitlementProducts", ns)) == 0
+
+
+def test_a_trip_the_service_has_no_price_for_is_no_failure(ojp):
+    # It answers HTTP 400 with "There was no valid NOVA response."
+    no_price = requests.Response()
+    no_price.status_code, no_price.url, no_price._content = 400, fares.OJP_FARE_URL, b"<OJP/>"
+    answers = []
+    for _ in range(fares.OJP_PAUSE_AFTER_FAILURES + 1):
+        answers += [TRIP_DELIVERY, requests.HTTPError(response=no_price)]
+    fake = ojp(*answers)
+    stations = [{"id": str(8500000 + i), "name": f"Stop {i}", "lat": 46.5 + i / 100, "lon": 6.6} for i in range(fares.OJP_PAUSE_AFTER_FAILURES + 1)]
+    for station in stations:
+        assert fares.fare_between_stations(LAUSANNE, station)["source"] == "t601"
+    # Every pair was asked for: the service wasn't taken for down.
+    assert len(fake.calls) == 2 * len(stations) and not fares._pause.paused()
+    # Another refusal is one.
+    forbidden = requests.Response()
+    forbidden.status_code, forbidden.url = 403, fares.OJP_FARE_URL
+    with pytest.raises(requests.HTTPError):
+        fake.answers += [TRIP_DELIVERY, requests.HTTPError(response=forbidden)]
+        fares.ask_ojp_full_fare(LAUSANNE, GENEVE)
 
 
 def test_the_trip_request_names_the_stations_and_gives_the_time_in_utc():

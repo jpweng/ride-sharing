@@ -429,6 +429,10 @@ def ojp_fare_request_xml(trip: ET.Element) -> str:
     ET.SubElement(params, _q(OJP_NS, "FareClass")).text = "secondClass"
     traveller = ET.SubElement(params, _q(OJP_NS, "Traveller"))
     ET.SubElement(traveller, _q(OJP_NS, "PassengerCategory")).text = "Adult"
+    # No travelcard, said as an empty list of them. Without a traveller the
+    # service prices for a half-fare card, and with a traveller that has no
+    # such list it fails (HTTP 500, seen 30 November 2026).
+    ET.SubElement(traveller, _q(OJP_NS, "EntitlementProducts"))
     return _service_request(request)
 
 
@@ -489,7 +493,14 @@ def ask_ojp_full_fare(from_station: dict, to_station: dict, when_iso: str | None
     trip = next(trips.iter(_q(OJP_NS, "Trip")), None)
     if trip is None:
         return None
-    return parse_ojp_full_fare(_post_xml(OJP_FARE_URL, _fare_api_key(), ojp_fare_request_xml(trip)))
+    try:
+        return parse_ojp_full_fare(_post_xml(OJP_FARE_URL, _fare_api_key(), ojp_fare_request_xml(trip)))
+    except requests.HTTPError as err:
+        # "There was no valid NOVA response": the service's way of saying it
+        # has no price for this trip (HTTP 400, seen 30 November 2026). Not a failure of the service.
+        if err.response is not None and err.response.status_code == 400:
+            return None
+        raise
 
 
 def _look_up(key: tuple[str, str], from_station: dict, to_station: dict, when_iso: str | None) -> float | None:
