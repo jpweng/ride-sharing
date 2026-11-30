@@ -168,3 +168,23 @@ first search of a visit takes about 0.1 s more, for the connections to the two s
 
 Still not found: a business missing from OpenStreetMap, by its name. Only a commercial directory
 (Option 1 or 3) would find those.
+
+### A source that is slow or down
+
+The list waited for both sources before showing anything. On 2026-11-30 Photon took 5 to 11 seconds
+to answer (geo.admin.ch: 0.1 s), and for that long the list showed "Pick on map" alone: the search
+looked gone. The two are other people's servers, with no guarantee, so the list no longer depends on
+either (`setupAutocomplete` in `app.js`):
+
+- It waits up to 0.4 s (`LIST_WAIT_MS`) for both, so that it usually shows once, complete, in the
+  usual order. After that it shows what one of them found, with a line "Still searching…".
+- The other one's places are added when they come, under what is shown: nothing moves under a finger
+  or a highlighted line.
+- A request that hasn't answered after 8 s (`PLACE_SEARCH_LIMIT_MS`) is given up on, like one that
+  fails: the source found nothing. "Nothing found for these words" shows only once both have
+  answered or been given up on.
+
+`backend/tests/browser/test_browser_place_search.py` plays each case (one source late, down, never
+answering, both down) in a browser. What no test here can see is the services themselves: named
+places are missing from the list for as long as Photon is down, and the remedy for that is the one
+under "Limits" above (self-hosting Photon, or a paid service).

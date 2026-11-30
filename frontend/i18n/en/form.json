@@ -11,5 +11,6 @@
   "form.pickOnMap": "Pick on map",
   "form.pickerHint": "Type an address to search, or click \"Pick on map\" then click a point on the map.",
   "form.placePlaceholder": "type an address or place…",
+  "form.stillSearching": "Still searching…",
   "form.to": "To"
 }

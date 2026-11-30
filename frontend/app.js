@@ -358,6 +358,17 @@ function debounce(fn, delayMs) {
   };
 }
 
+// The two place searches are other people's servers: one that is slow or
+// down must never hold the list back. A request that hasn't answered by
+// then counts as having found nothing.
+const PLACE_SEARCH_LIMIT_MS = 8000;
+
+function timeLimit(ms) {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
 function stripHtml(html) {
   const div = document.createElement("div");
   div.innerHTML = html || "";
@@ -371,7 +382,8 @@ function stripHtml(html) {
 async function geoAdminSearch(query, origins, limit) {
   try {
     const resp = await fetch(
-      `${GEOADMIN_SEARCH_URL}?searchText=${encodeURIComponent(query)}&type=locations&origins=${origins}&limit=${limit}&sr=4326&lang=${I18N.lang()}`
+      `${GEOADMIN_SEARCH_URL}?searchText=${encodeURIComponent(query)}&type=locations&origins=${origins}&limit=${limit}&sr=4326&lang=${I18N.lang()}`,
+      { signal: timeLimit(PLACE_SEARCH_LIMIT_MS) }
     );
     if (!resp.ok) throw new Error("geocoding failed");
     const data = await resp.json();
@@ -392,6 +404,10 @@ const MAX_SUGGESTIONS = 8;
 // How long after the last key a search starts. The servers answer in about
 // 0.1 s; a longer wait than this shows nothing while someone types.
 const SEARCH_DELAY_MS = 150;
+// How long the list waits for both sources, so that it usually shows once,
+// complete. After that it shows what one of them found, and adds the
+// other's places when they come.
+const LIST_WAIT_MS = 400;
 
 // A gazetteer label: "<i>Quartier</i> <b>Oerlikon</b> (ZH) - Zürich" ->
 // "Oerlikon (ZH)", with "Quartier · Zürich" as detail.
@@ -456,7 +472,8 @@ async function searchPhoton(query) {
     // Places near where the map is looking first.
     const center = map.getCenter();
     const resp = await fetch(
-      `${PHOTON_URL}?q=${encodeURIComponent(query)}&limit=12&lang=${photonLang()}&bbox=${PHOTON_BBOX}&lat=${center.lat.toFixed(4)}&lon=${center.lng.toFixed(4)}`
+      `${PHOTON_URL}?q=${encodeURIComponent(query)}&limit=12&lang=${photonLang()}&bbox=${PHOTON_BBOX}&lat=${center.lat.toFixed(4)}&lon=${center.lng.toFixed(4)}`,
+      { signal: timeLimit(PLACE_SEARCH_LIMIT_MS) }
     );
     if (!resp.ok) throw new Error("place search failed");
     const data = await resp.json();
@@ -480,11 +497,11 @@ async function searchPhoton(query) {
   }
 }
 
-async function searchPlaces(query) {
-  const [placeResults, addressResults, pois] = await Promise.all([
+// geo.admin.ch's towns, postcodes and settlements, and its addresses.
+async function searchGeoAdmin(query) {
+  const [placeResults, addressResults] = await Promise.all([
     geoAdminSearch(query, "zipcode,gg25,gazetteer", 30),
     geoAdminSearch(query, "address", MAX_SUGGESTIONS),
-    searchPhoton(query),
   ]);
   const places = [];
   for (const a of placeResults) {
@@ -504,6 +521,12 @@ async function searchPlaces(query) {
     lon: a.lon,
     kind: "address",
   }));
+  return { places, addresses };
+}
+
+// One list from what the two sources found. A source that hasn't answered
+// yet is left out: the list never waits for the slower one (setupAutocomplete).
+function mergePlaces(query, { places = [], addresses = [] } = {}, pois = []) {
   const shownPlaces = places.slice(0, MAX_PLACE_SUGGESTIONS);
   const shownPois = pois.slice(0, MAX_POI_SUGGESTIONS);
   const shownAddresses = addresses.slice(0, Math.max(2, MAX_SUGGESTIONS - shownPlaces.length - shownPois.length));
@@ -626,26 +649,63 @@ function setupAutocomplete(role) {
     activeIndex = -1;
   }
 
+  // A new list in place of the one shown. The highlighted line stays the
+  // highlighted one if it is still there.
+  function showItems(next) {
+    const active = items[activeIndex];
+    items = next;
+    activeIndex = active ? items.indexOf(active) : -1;
+    renderList();
+  }
+
   let searchCount = 0;
-  const runSearch = debounce(async (query) => {
+  const runSearch = debounce((query) => {
     const search = ++searchCount;
     if (query.trim().length < 3) {
       closeList();
       showOwnEntries();
       return;
     }
-    let found = await searchPlaces(query);
-    if (search !== searchCount) return; // a newer search has started
-    if (!found.length) {
+    let geoAdmin; // what each source found, once it has answered
+    let pois;
+    let waiting = true; // for both sources, before showing what one of them found
+    let done = false;
+    let shown = [];
+    const own = fieldSuggestions(role, query);
+
+    // Runs each time something is known: a source has answered, or the
+    // wait for both is over.
+    async function update() {
+      if (search !== searchCount || done) return; // a newer search has started
+      const pending = geoAdmin === undefined || pois === undefined;
+      if (pending && waiting) return;
+      done = !pending;
+      // What is shown stays where it is: places that come late go after it.
+      const found = mergePlaces(query, geoAdmin, pois);
+      shown = shown.length
+        ? [...shown, ...found.filter((p) => !shown.some((q) => q.label === p.label && q.kind === p.kind))]
+        : found;
+      if (pending) return showItems([...shown, { label: t("form.stillSearching"), note: true }, ...own]);
+      if (shown.length) return showItems([...shown, ...own]);
       // Say so, and offer the town the words name, if they name one.
       const town = await searchTownAmong(query);
       if (search !== searchCount) return;
       const detail = town ? t("form.noMatchPlaces", { words: town.words }) : t("form.noMatchHint");
-      found = [{ label: t("form.noMatch"), detail, note: true }, ...(town ? town.places : [])];
+      showItems([{ label: t("form.noMatch"), detail, note: true }, ...(town ? town.places : []), ...own]);
     }
-    items = [...found, ...fieldSuggestions(role, query)];
-    activeIndex = -1;
-    renderList();
+
+    searchGeoAdmin(query).then((found) => {
+      geoAdmin = found;
+      update();
+    });
+    searchPhoton(query).then((found) => {
+      pois = found;
+      update();
+    });
+    setTimeout(() => {
+      waiting = false;
+      update();
+    }, LIST_WAIT_MS);
   }, SEARCH_DELAY_MS);
 
   // Nothing to search for yet: what the field offers by itself, if anything.
