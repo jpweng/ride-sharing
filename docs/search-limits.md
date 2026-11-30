@@ -44,6 +44,8 @@ of a search for it, as a drive for the whole trip and as a
   straight line is all there is to go by: no drive is left out for it, and a search never fails.
 - **A search only.** A ride request keeps the straight line (`search.upcoming_matches`), and so
   does a booking (`bookings.MAX_GAP_KM`).
+- **The same measure on a drive's card:** how far by car its drop-off is from the destination
+  (`dropoff.onward`, [below](#names-and-the-way-on-for-each-match)).
 
 ## Leave at, or arrive by
 
@@ -138,8 +140,12 @@ So a card can be read without the map, each match's `pickup` and `dropoff` carry
   200 m or less away.
 - **`dropoff.onward`**: the rest of the way to the destination, `{walk_min, car_min, transit_min,
   walk_km, car_km, source}`, or `null` when the drop-off is 200 m or less from it (`NEAR_KM`).
-  - `car_min`: one OSRM `table` call for all matches (same timeouts and circuit breaker as
-    routes), `source: "osrm"`; without OSRM an estimate from the straight line (`"estimate"`).
+  - `car_min`, `car_km`: OSRM's `table` for the matches' drop-offs, 16 different ones a call
+    (same timeouts and circuit breaker as routes), `source: "osrm"`; without OSRM an estimate from
+    the straight line (`"estimate"`). The road counts **from where the car can leave its route**,
+    as for a drive [near by road](#near-by-road-too): the shortest from the drop-off and from 2
+    to 10 km before it, never from before the pickup. For Burgdorf, a Bern → Zürich drive says
+    7 km by car, from the exit before, not 27 km round by the next one.
   - `walk_min`: **an estimate, not a walking route**: a distance at the walking pace used for
     ranking (12 min per km, `matching.MINUTES_PER_GAP_KM`). The distance is OSRM's road distance
     when there is one, else the straight line times 1.3; never below the straight line. The same
