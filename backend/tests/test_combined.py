@@ -553,7 +553,8 @@ def test_the_page_shows_them():
     price = script[script.index("function combinedCost(m, legs) {"):script.index("// The car's part of a combined trip on the map")]
     assert "t(`price.amount${approx}`, { price: fmtChf(m.price_chf + train) })" in price
     assert "t(`price.rideAndTrain${approx}`, { ride: fmtChf(m.price_chf), train: fmtChf(train) })" in price
-    assert 't("price.withoutTicket")' in price  # a leg without a fare: the ride's price alone, saying so
+    # A leg without a fare: no total, the ride's price "+ ticket", and that the ticket isn't included.
+    assert 'tripPrice(t("price.amountPlusTicket", { price: fmtChf(m.price_chf) }), t("price.withoutTicket"))' in price
     # Under the amount: what the train alone costs for the whole trip, to compare.
     assert 't(alone.approximate ? "price.trainAloneApprox" : "price.trainAlone", { price: fmtChf(alone.full_chf) })' in price
     # Then how it goes, in order: who drives the passenger, public transport before or after.

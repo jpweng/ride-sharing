@@ -359,6 +359,18 @@ def _leg_km(journey: dict) -> tuple[float | None, float | None]:
     return round(path, 1), round(matching.haversine_km(*points[0], *points[-1]), 1)
 
 
+def _leg_end(journey: dict) -> dict | None:
+    """Where a leg ends: the last stop it calls at, {id, name, lat, lon} as
+    a station is resolved. None when the timetable doesn't say. For the
+    fare of a connection priced in parts (fares.fare_in_parts)."""
+    stops = journey.get("passList") or []
+    station = (stops[-1].get("station") or {}) if stops else {}
+    coordinate = station.get("coordinate") or {}
+    if not station.get("id") or not station.get("name"):
+        return None
+    return {"id": station["id"], "name": station["name"], "lat": coordinate.get("x"), "lon": coordinate.get("y")}
+
+
 def _simplified(connections: list, limit: int) -> list[dict]:
     """The API's connections as get_connections() gives them."""
     simplified = []
@@ -374,6 +386,7 @@ def _simplified(connections: list, limit: int) -> list[dict]:
                     "number": j.get("number"),
                     "operator": operators.operator_info(j.get("operator")),
                     **dict(zip(("path_km", "straight_km"), _leg_km(j))),
+                    "to_station": _leg_end(j),
                 }
                 for j in journeys
             ]

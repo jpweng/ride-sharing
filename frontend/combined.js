@@ -40,11 +40,13 @@ function combinedCost(m, legs) {
 
 // On the card's first line: that amount, and under it what the train alone
 // costs for the whole trip (the search's "transit_alone_fare"), to compare.
-// Not known: what the amount is made of. Without a ticket's price, the
-// ride's alone, saying so.
+// Not known: what the amount is made of. Without a ticket's price there is
+// no total: the ride's price "+ ticket", which can't be taken for the whole
+// trip's next to the totals of the other cards, and under it that the
+// ticket isn't included.
 function combinedPrice(m, cost) {
   if (typeof m.price_chf !== "number") return "";
-  if (!cost) return tripPrice(t("price.amount", { price: fmtChf(m.price_chf) }), t("price.withoutTicket"));
+  if (!cost) return tripPrice(t("price.amountPlusTicket", { price: fmtChf(m.price_chf) }), t("price.withoutTicket"));
   const alone = m.transit_alone_fare;
   if (!alone || typeof alone.full_chf !== "number") return tripPrice(cost.total, cost.parts);
   return tripPrice(cost.total, t(alone.approximate ? "price.trainAloneApprox" : "price.trainAlone", { price: fmtChf(alone.full_chf) }));
