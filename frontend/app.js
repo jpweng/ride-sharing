@@ -524,17 +524,50 @@ async function searchGeoAdmin(query) {
   return { places, addresses };
 }
 
-// One list from what the two sources found. A source that hasn't answered
-// yet is left out: the list never waits for the slower one (setupAutocomplete).
+// One list from what the two sources found, the best matches first. A source
+// that hasn't answered yet is left out: the list never waits for the slower
+// one (setupAutocomplete).
 function mergePlaces(query, { places = [], addresses = [] } = {}, pois = []) {
-  const shownPlaces = places.slice(0, MAX_PLACE_SUGGESTIONS);
-  const shownPois = pois.slice(0, MAX_POI_SUGGESTIONS);
-  const shownAddresses = addresses.slice(0, Math.max(2, MAX_SUGGESTIONS - shownPlaces.length - shownPois.length));
+  // Of each kind, those that answer the typed words best.
+  const shownPlaces = bestFirst(places, query).slice(0, MAX_PLACE_SUGGESTIONS);
+  const shownPois = bestFirst(pois, query).slice(0, MAX_POI_SUGGESTIONS);
+  const shownAddresses = bestFirst(addresses, query)
+    .slice(0, Math.max(2, MAX_SUGGESTIONS - shownPlaces.length - shownPois.length));
   // Someone typing a house number wants an address first (but a bare
   // postcode, its area).
-  return /\d/.test(query) && !/^\d{4}$/.test(query.trim())
-    ? [...shownAddresses, ...shownPlaces, ...shownPois]
-    : [...shownPlaces, ...shownPois, ...shownAddresses];
+  return bestFirst(
+    /\d/.test(query) && !/^\d{4}$/.test(query.trim())
+      ? [...shownAddresses, ...shownPlaces, ...shownPois]
+      : [...shownPlaces, ...shownPois, ...shownAddresses],
+    query
+  );
+}
+
+// How well a line answers the typed words, in its name or under it: two
+// for each word that starts one of its words, one for a word found inside
+// one. "kunsthaus zurich" has both in "Kunsthaus, Zurich" and one in "Rue de
+// Zurich 3 1201 Genève"; "epfl" starts a word of "EPFL, Ecublens VD" and is
+// only inside "Diepflingen (BL)". Each source answers with what resembles
+// the words, and geo.admin.ch's addresses are content with one of them.
+function matchScore(item, query) {
+  const text = `${item.label} ${item.detail || ""}`;
+  const lineWords = text.split(/[^\p{L}\p{N}]+/u).map(searchKey);
+  const line = searchKey(text);
+  let score = 0;
+  for (const word of query.split(/\s+/).map(searchKey)) {
+    if (!word) continue;
+    if (lineWords.some((w) => w.startsWith(word))) score += 2;
+    else if (line.includes(word)) score += 1;
+  }
+  return score;
+}
+
+// The lines that answer the typed words best first. Lines that answer them
+// as well keep their order: each source's own, and towns, named places,
+// then addresses.
+function bestFirst(items, query) {
+  const scores = new Map(items.map((item) => [item, matchScore(item, query)]));
+  return [...items].sort((a, b) => scores.get(b) - scores.get(a));
 }
 
 // Words that find nothing ("pneus direct sevaz": a shop neither source
@@ -680,9 +713,11 @@ function setupAutocomplete(role) {
       const pending = geoAdmin === undefined || pois === undefined;
       if (pending && waiting) return;
       done = !pending;
-      // What is shown stays where it is: places that come late go after it.
+      // Places that come late take their rank in the list, as if they had
+      // come in time. Not under a line that is highlighted or pointed at:
+      // there, what is shown stays where it is and they go after it.
       const found = mergePlaces(query, geoAdmin, pois);
-      shown = shown.length
+      shown = shown.length && (activeIndex >= 0 || list.matches(":hover"))
         ? [...shown, ...found.filter((p) => !shown.some((q) => q.label === p.label && q.kind === p.kind))]
         : found;
       if (pending) return showItems([...shown, { label: t("form.stillSearching"), note: true }, ...own]);

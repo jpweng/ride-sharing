@@ -7,6 +7,10 @@ showed nothing but "Pick on map" in the meantime.
 
 Here a test decides what each source answers, and when: late, never, with an
 error. The list shows what the other one found.
+
+The lines that answer the typed words best come first, whichever source they
+are from and whenever it answered: for "kunsthaus zurich", geo.admin.ch gives
+the addresses of every Rue de Zurich, and the museum was under them.
 """
 import json
 from urllib.parse import parse_qs, urlparse
@@ -20,6 +24,18 @@ MUSEUM = {
     "properties": {"name": "Kunsthaus Zürich", "city": "Zürich", "street": "Heimplatz", "housenumber": "1", "postcode": "8001",
                    "countrycode": "CH", "osm_key": "tourism"},
     "geometry": {"coordinates": [8.5481, 47.3703]},
+}
+# For "kunsthaus zurich", geo.admin.ch answers with what has one of the two words.
+TOWN = {"label": "<b>Zürich (ZH)</b>", "lat": 47.3769, "lon": 8.5417, "origin": "gg25", "objectclass": ""}
+STREET = {"label": "Rue de Zurich 3 <b>1201 Genève</b>", "lat": 46.2102, "lon": 6.1447, "origin": "address", "objectclass": ""}
+TOWN_LINE = "Zürich (ZH)"
+STREET_LINE = "Rue de Zurich 3 1201 Genève"
+# For "epfl": a village with those letters inside its name, and the school.
+VILLAGE = {"label": "<b>Diepflingen (BL)</b>", "lat": 47.4447, "lon": 7.8367, "origin": "gg25", "objectclass": ""}
+SCHOOL = {
+    "properties": {"name": "EPFL", "city": "Ecublens VD", "street": "Route de la Sorge", "postcode": "1015",
+                   "countrycode": "CH", "osm_key": "amenity"},
+    "geometry": {"coordinates": [6.5668, 46.5191]},
 }
 ADDRESS_LINE = "Kunsthausweg 6 5000 Aarau"
 MUSEUM_LINE = "Kunsthaus Zürich, Zürich Heimplatz 1, 8001 Zürich"
@@ -66,13 +82,23 @@ class Source:
 
 
 def _geo_admin_found(asked):
-    """The address, for a search of addresses that names it."""
-    named = asked["searchText"][0].lower().startswith("kunsth")
-    return {"results": [{"attrs": ADDRESS}] if named and asked["origins"] == ["address"] else []}
+    """What geo.admin.ch finds for the words: addresses for a search of
+    addresses, towns for a search of places."""
+    words, addresses = asked["searchText"][0].lower(), asked["origins"] == ["address"]
+    if words == "kunsthaus zurich":
+        found = [STREET] if addresses else [TOWN]
+    elif words.startswith("kunsth"):
+        found = [ADDRESS] if addresses else []
+    elif words == "epfl":
+        found = [] if addresses else [VILLAGE]
+    else:
+        found = []
+    return {"results": [{"attrs": place} for place in found]}
 
 
 def _photon_found(asked):
-    return {"features": [MUSEUM] if asked["q"][0].lower().startswith("kunsth") else []}
+    words = asked["q"][0].lower()
+    return {"features": [MUSEUM] if words.startswith("kunsth") else [SCHOOL] if words == "epfl" else []}
 
 
 def _sources(page, geo_admin=_geo_admin_found, photon=_photon_found):
@@ -218,3 +244,55 @@ def test_a_new_word_drops_the_late_answer_to_the_one_before(page):
     photon.release()
     _wait_for_line(page, "Nothing found")
     assert _lines(page) == [NOTHING, PICK]
+
+
+def test_the_line_with_every_typed_word_comes_first(page):
+    _sources(page)
+    open_ride_page(page)
+    _type(page, "Kunsthaus zurich")
+    _wait_for_line(page, "Rue de Zurich")
+    # The museum has both words; the town and the street have one. Without
+    # that, towns come first and named places second.
+    assert _lines(page) == [MUSEUM_LINE, TOWN_LINE, STREET_LINE, PICK]
+
+
+def test_a_word_that_starts_a_name_counts_more_than_letters_inside_one(page):
+    _sources(page)
+    open_ride_page(page)
+    _type(page, "epfl")
+    _wait_for_line(page, "Diepflingen")
+    assert _lines(page) == ["EPFL, Ecublens VD Route de la Sorge, 1015 Ecublens VD", "Diepflingen (BL)", PICK]
+
+
+def test_a_late_place_takes_its_rank_in_the_list(page):
+    geo_admin, photon = _sources(page)
+    open_ride_page(page)
+    photon.hold()
+    field = _type(page, "Kunsthaus zurich")
+    _wait_for_line(page, "Rue de Zurich")
+    assert _lines(page) == [TOWN_LINE, STREET_LINE, SEARCHING, PICK]
+
+    # Nothing is highlighted or pointed at: the museum goes where it would
+    # have been, had it come in time.
+    photon.release()
+    _wait_for_line(page, "Heimplatz")
+    assert _lines(page) == [MUSEUM_LINE, TOWN_LINE, STREET_LINE, PICK]
+    field.press("ArrowDown")
+    field.press("Enter")
+    assert field.input_value() == "Kunsthaus Zürich, Zürich"
+
+
+def test_a_late_place_goes_under_a_line_that_is_pointed_at(page):
+    geo_admin, photon = _sources(page)
+    open_ride_page(page)
+    photon.hold()
+    field = _type(page, "Kunsthaus zurich")
+    _wait_for_line(page, "Rue de Zurich")
+    # The pointer is on the town, about to click it: nothing may move under it.
+    page.locator("#suggest-ride-destination [role=option]").first.hover()
+    photon.release()
+    _wait_for_line(page, "Heimplatz")
+    assert _lines(page) == [TOWN_LINE, STREET_LINE, MUSEUM_LINE, PICK]
+    page.mouse.down()
+    page.mouse.up()
+    assert field.input_value() == TOWN_LINE
