@@ -169,7 +169,9 @@ long it takes, and what it costs, the ride's seat and the tickets of its public 
 together (2nd class, full fare, "≈" when a fare is an estimate). Under it, to compare: what the
 train alone costs for the whole trip ("train alone ≈ CHF 75.00", the search's
 `transit_alone_fare`); when that isn't known, the two amounts the price is made of. Without a
-ticket's price it is the ride's alone, "without the train ticket". Under that line, when the trip
+ticket's price there is no total: the line reads "CHF 3.50 + ticket", the ride's price, and under
+it "the train ticket isn't included". (The ride's price alone, as it was before, read as the whole
+trip's next to another card's "≈ CHF 125.20".) Under that line, when the trip
 leaves before the time asked for or arrives after it, how much ("Leaves 15 min before the time you
 asked for (16:10)", `asked_time.js`). Then how the trip goes, in
 order, one part a line (two, or three for a ride between two public transport legs), each after
