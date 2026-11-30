@@ -2,6 +2,7 @@
   "price.amount": "CHF {price}",
   "price.amountApprox": "≈ CHF {price}",
   "price.amountPlusTicket": "CHF {price} + biglietto",
+  "price.loading": "Caricamento del prezzo…",
   "price.perSeat": "CHF {price} per posto",
   "price.rideAndTrain": "auto CHF {ride} + treno CHF {train}",
   "price.rideAndTrainApprox": "auto CHF {ride} + treno ≈ CHF {train}",

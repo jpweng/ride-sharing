@@ -143,6 +143,9 @@ each as it arrives:
    arrive, the drives' cards stay as they are (one may be open); only without a drive does the
    page now say what it found, or that nobody is driving that way.
 
+A ticket's price that the server is still asking for comes after that, by itself: the card says
+"Loading the price…" until it is there ([Train fares](train-fares.md#a-price-that-is-still-loading)).
+
 The two endpoints ([backend/routes/match_parts.py](../backend/routes/match_parts.py)) take the body
 of `/api/match` and give what it gives for their part; like it they are public (who drives is for
 signed-in users) and answer 400 `invalid_time` for a time that isn't one. A part that fails shows
