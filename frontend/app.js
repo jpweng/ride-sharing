@@ -2073,10 +2073,23 @@ function fmtNumber(n) {
   return typeof n === "number" ? n.toLocaleString(I18N.locale()) : n;
 }
 
+// Every time on the site is Swiss local time, whatever the visitor's device says. The
+// backend gives drives and walks as "2026-12-02T16:55" (no offset: already Swiss wall
+// clock) and public transport as "2026-12-02T17:14:00+0100" (an instant). Both are shown
+// in Europe/Zurich: a time without offset is read as UTC and shown as UTC, which leaves
+// its digits as they are.
+const SWISS_ZONE = "Europe/Zurich";
+
+function swissInstant(iso) {
+  const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/i.test(iso);
+  const d = new Date(hasOffset ? iso : `${iso}Z`);
+  return { date: d, timeZone: hasOffset ? SWISS_ZONE : "UTC" };
+}
+
 function fmtClock(iso) {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso || "?";
-  return d.toLocaleTimeString(I18N.locale(), { hour: "2-digit", minute: "2-digit" });
+  const { date, timeZone } = swissInstant(String(iso || ""));
+  if (isNaN(date.getTime())) return iso || "?";
+  return date.toLocaleTimeString(I18N.locale(), { hour: "2-digit", minute: "2-digit", timeZone });
 }
 
 // transport.opendata.ch durations look like "00d01:44:00".
@@ -2091,9 +2104,9 @@ function fmtDuration(duration) {
 function fmtTime(iso) {
   if (!iso) return "?";
   try {
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return iso;
-    return d.toLocaleString(I18N.locale(), { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const { date, timeZone } = swissInstant(String(iso));
+    if (isNaN(date.getTime())) return iso;
+    return date.toLocaleString(I18N.locale(), { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone });
   } catch {
     return iso;
   }
