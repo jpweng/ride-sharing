@@ -94,5 +94,6 @@ and back.
 | `test_browser_drive_walk.py` | reads a drive's card: it starts when they leave for the pickup and ends when they are there, with the walks as steps | |
 | `test_browser_price_loading.py` | reads a card whose ticket price the server is still asking for: "Loading the price…", then the price in place, the card still open; what shows when the price never comes | |
 | `test_browser_ticket_price.py` | reads what a ticket costs: the estimate, or "price on SBB's site" on a line the tariff says nothing about | #94 |
+| `test_browser_transit_loading.py` | waits for public transport under "Nobody is driving this way": the page says it is checking public transport | |
 | `test_browser_place_search.py` | types a place while one of the two place services is slow, down or never answers: the list shows what the other one found, and adds the late places at their rank; the lines that answer the typed words best come first | |
 | `test_browser_swiss_times.py` | uses the site from a device in Los Angeles or Tokyo: every time shown is Swiss time, and "now" is now in Switzerland | #112 |
