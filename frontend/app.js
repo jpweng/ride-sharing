@@ -1981,7 +1981,9 @@ const TRANSIT_ICON = '<svg class="pt-icon" viewBox="0 0 24 24" aria-hidden="true
 function renderTransitOption(transit) {
   const container = document.getElementById("ride-transit");
   if (transit === STILL_SEARCHING) {
-    container.innerHTML = `<div class="empty-state">${esc(t("ride.searching"))}</div>`;
+    // Said for what it is: this line can stand under "Nobody is driving
+    // this way", where a bare "Searching…" reads as if drives were still looked for.
+    container.innerHTML = `<div class="empty-state">${esc(t("transit.searching"))}</div>`;
     return;
   }
   if (!transit || !transit.connections.length) {

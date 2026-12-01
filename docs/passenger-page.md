@@ -133,7 +133,8 @@ the timetable service, a second or more. So the page asks for a search in three 
 each as it arrives:
 
 1. `POST /api/match` with `"drives_only": true`: the drives, shown at once. Where the other two
-   parts will be, the page says it is still searching: "Searching…" for public transport, "Looking
+   parts will be, the page says it is still searching: "Checking public transport…" for public
+   transport (said for what it is: it can stand under "Nobody is driving this way"), "Looking
    for rides combined with public transport…" under the drives. Without a drive, it says
    "Searching…" and not yet that nobody is driving that way.
 2. `POST /api/match/transit`, sent with the first: `{"transit_option": ...}`, the line of public

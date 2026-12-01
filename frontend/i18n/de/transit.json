@@ -2,6 +2,7 @@
   "transit.fare": "Billett 2. Klasse: CHF {full} (Halbtax CHF {half})",
   "transit.fareApprox": "Billett 2. Klasse: etwa CHF {full} (Halbtax etwa CHF {half})",
   "transit.fareOnSbb": "Billett 2. Klasse: Preis bei der SBB",
+  "transit.searching": "Öffentlicher Verkehr wird geprüft…",
   "transit.summary.one": "{count} Verbindung · {departure} → {arrival} · {duration}",
   "transit.summary.other": "{count} Verbindungen · {departure} → {arrival} · {duration}",
   "transit.tickets": "Billette bei der SBB",
