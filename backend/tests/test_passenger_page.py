@@ -243,7 +243,7 @@ def test_a_date_field_offers_no_day_that_has_passed():
     assert "noPastDates(document.getElementById(`${prefix}-date`));" in app
     rule = app[app.index("function noPastDates(input) {"):app.index("// Rounded up to the next 5 minutes.")]
     # The earliest date is today, set again each time the field is used (the page may be a day old).
-    assert "input.min = isoDate(new Date());" in rule
+    assert "input.min = isoDate(swissNow());" in rule  # today in Switzerland, whatever the device's day
     assert '["focus", "pointerdown"].forEach((type) => input.addEventListener(type, today));' in rule
     # A date typed before today becomes today once the field is left, and the page is told.
     assert 'input.addEventListener("blur", () => {' in rule and "if (input.value && input.value < input.min) {" in rule

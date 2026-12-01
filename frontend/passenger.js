@@ -102,12 +102,13 @@ function formChanged() {
 }
 
 // Without a time chosen, or with one that has passed, a search is for now;
-// to arrive by a time, for in an hour.
+// to arrive by a time, for in an hour. Now in Switzerland (app.js:
+// swissNow), whatever time the device is set to.
 function timeForNow() {
-  if (rideTimeChosen && new Date(getDateTime("ride")) > new Date()) return;
+  if (rideTimeChosen && new Date(getDateTime("ride")) > swissNow()) return;
   rideTimeChosen = false;
   const arriving = document.getElementById("ride-time-kind").value === "arrive";
-  setDateTime("ride", new Date(Date.now() + (arriving ? ARRIVE_BY_DEFAULT_MS : 0)));
+  setDateTime("ride", new Date(swissNow().getTime() + (arriving ? ARRIVE_BY_DEFAULT_MS : 0)));
 }
 
 // The end of the trip that isn't chosen yet, if any. Words typed in a field
@@ -240,7 +241,7 @@ function restoreTrip() {
   const trip = rememberedTrip();
   if (!trip) return;
   document.getElementById("ride-time-kind").value = trip.kind === "arrive" ? "arrive" : "depart";
-  if (typeof trip.time === "string" && new Date(trip.time) > new Date()) {
+  if (typeof trip.time === "string" && new Date(trip.time) > swissNow()) {
     setDateTime("ride", new Date(trip.time));
     rideTimeChosen = true;
   }
