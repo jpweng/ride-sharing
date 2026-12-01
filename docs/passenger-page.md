@@ -71,6 +71,14 @@ The date's calendar offers no day that has passed, here and in the driver's form
 the field is left. A time earlier today is still a time that has passed: the search goes back to
 now, and offering a drive answers `departure_past`.
 
+**Every time on the site is Swiss time**, whatever time zone the visitor's device is set to
+(issue #112). The times the page shows (`fmtClock`, `fmtTime` in `app.js`): a drive's and a
+walk's come without an offset and are shown as written; public transport's come with one
+("…T17:14:00+0100") and are shown in `Europe/Zurich`, where they used to be turned into the
+device's time (08:14 in Los Angeles, between a car's 16:55 and SBB's 17:14). And "now"
+(`swissNow`): the time the forms propose, the search "for now", today as the earliest date, and
+whether a time has passed are Switzerland's, where they were the device's.
+
 Asking drivers for a ride ("Ask drivers for this ride") needs a time at least 15 minutes ahead
 (`notify.REQUEST_MIN_AHEAD`): for a search made for now, the API's `request_too_soon` message says so.
 

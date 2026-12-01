@@ -95,7 +95,7 @@ function myPayment(booking, payment, card) {
     breakdown();
   }
   if (payment.refunded_chf > 0) lines.push(t("payment.refunded", { amount: fmtChf(payment.refunded_chf) }));
-  if (payment.free_cancel_until && new Date(payment.free_cancel_until) > new Date()) {
+  if (payment.free_cancel_until && new Date(payment.free_cancel_until) > swissNow()) {
     lines.push(t("payment.cancelFreeUntil", { time: fmtTime(payment.free_cancel_until) }));
   }
   if (payment.on_hold) lines.push(t("payment.onHoldMine"));

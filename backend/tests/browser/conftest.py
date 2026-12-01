@@ -98,14 +98,20 @@ def browser():
 
 
 @pytest.fixture
-def context(browser, server):
+def timezone():
+    """The visitor's device time zone; a test overrides it (parametrize "timezone")."""
+    return "Europe/Zurich"
+
+
+@pytest.fixture
+def context(browser, server, timezone):
     """A visitor who has never been here: a phone's screen, in Switzerland.
     `context.refused` lists the requests to other sites that were refused."""
     context = browser.new_context(
         base_url=server,
         viewport={"width": 390, "height": 844},
         locale="en-GB",
-        timezone_id="Europe/Zurich",
+        timezone_id=timezone,
         # The service worker answers requests itself: a test's own answers
         # (page.route) would never be asked.
         service_workers="block",

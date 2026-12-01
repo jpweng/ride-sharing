@@ -2075,10 +2075,36 @@ function fmtNumber(n) {
   return typeof n === "number" ? n.toLocaleString(I18N.locale()) : n;
 }
 
+// Every time on the site is Swiss local time, whatever the visitor's device says. The
+// backend gives drives and walks as "2026-12-02T16:55" (no offset: already Swiss wall
+// clock) and public transport as "2026-12-02T17:14:00+0100" (an instant). Both are shown
+// in Europe/Zurich: a time without offset is read as UTC and shown as UTC, which leaves
+// its digits as they are.
+const SWISS_ZONE = "Europe/Zurich";
+
+function swissInstant(iso) {
+  const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/i.test(iso);
+  const d = new Date(hasOffset ? iso : `${iso}Z`);
+  return { date: d, timeZone: hasOffset ? SWISS_ZONE : "UTC" };
+}
+
+// Now on the Swiss clock, as a Date whose own day and hours read it
+// (getHours, isoDate). The times of the forms are Swiss wall-clock times read
+// the same way (new Date("2026-12-02T16:10")), so the two compare: a time
+// "for now" is now in Switzerland, and a time that has passed is one that
+// has passed there, on a device set to any time zone.
+function swissNow() {
+  const clock = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: SWISS_ZONE, hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(new Date()).map((part) => [part.type, Number(part.value)]));
+  return new Date(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute, clock.second);
+}
+
 function fmtClock(iso) {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso || "?";
-  return d.toLocaleTimeString(I18N.locale(), { hour: "2-digit", minute: "2-digit" });
+  const { date, timeZone } = swissInstant(String(iso || ""));
+  if (isNaN(date.getTime())) return iso || "?";
+  return date.toLocaleTimeString(I18N.locale(), { hour: "2-digit", minute: "2-digit", timeZone });
 }
 
 // transport.opendata.ch durations look like "00d01:44:00".
@@ -2093,9 +2119,9 @@ function fmtDuration(duration) {
 function fmtTime(iso) {
   if (!iso) return "?";
   try {
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return iso;
-    return d.toLocaleString(I18N.locale(), { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const { date, timeZone } = swissInstant(String(iso));
+    if (isNaN(date.getTime())) return iso;
+    return date.toLocaleString(I18N.locale(), { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone });
   } catch {
     return iso;
   }
@@ -2253,7 +2279,7 @@ function notificationCard(n) {
   }
   const r = n.request;
   const trip = r ? `<div class="meta">${esc(r.origin_name)} → ${esc(r.destination_name)} · ${esc(requestTimeText(r))}</div>` : "";
-  const open = r && r.status === "open" && new Date(r.requested_time) > new Date();
+  const open = r && r.status === "open" && new Date(r.requested_time) > swissNow();
 
   if (n.kind === "request_for_driver") {
     // The driver was chosen for a trip they usually make, or for an area
@@ -2448,7 +2474,7 @@ const isoDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.ge
 // while it is typed: a year is a past one until its last digit).
 function noPastDates(input) {
   const today = () => {
-    input.min = isoDate(new Date());
+    input.min = isoDate(swissNow());
   };
   today();
   ["focus", "pointerdown"].forEach((type) => input.addEventListener(type, today));
@@ -2480,8 +2506,8 @@ function getDateTime(prefix) {
 // A drive is offered for "in 2 hours" unless changed; a search is for now
 // (passenger.js sets it again when the search starts).
 ["drive", "ride"].forEach(setupDateTime);
-setDateTime("drive", new Date(Date.now() + 2 * 60 * 60 * 1000));
-setDateTime("ride", new Date());
+setDateTime("drive", new Date(swissNow().getTime() + 2 * 60 * 60 * 1000));
+setDateTime("ride", swissNow());
 
 function translateUnsetReadouts() {
   Object.keys(PICK_COLORS).forEach((role) => {
