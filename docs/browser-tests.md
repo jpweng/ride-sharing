@@ -36,7 +36,8 @@ brings its own browser.
   address nothing answers at: like the rest of the suite, these tests depend on no service
   outside.
 - **`context`** and **`page`**: a visitor who has never been here, on a phone's screen (390 px),
-  in Switzerland's time zone, without the service worker (it would answer requests in the test's
+  in Switzerland's time zone (a test puts the device elsewhere with
+  `@pytest.mark.parametrize("timezone", ["America/Los_Angeles"])`), without the service worker (it would answer requests in the test's
   place). A test fails on any error the page's scripts throw, whatever else it checks.
 - **No other site is reached.** A request to one is refused and listed in `context.refused`. Two
   exceptions, answered here: the map library the page loads from unpkg.com comes from a copy in
@@ -94,3 +95,4 @@ and back.
 | `test_browser_price_loading.py` | reads a card whose ticket price the server is still asking for: "Loading the price…", then the price in place, the card still open; what shows when the price never comes | |
 | `test_browser_ticket_price.py` | reads what a ticket costs: the estimate, or "price on SBB's site" on a line the tariff says nothing about | #94 |
 | `test_browser_place_search.py` | types a place while one of the two place services is slow, down or never answers: the list shows what the other one found, and adds the late places at their rank; the lines that answer the typed words best come first | |
+| `test_browser_swiss_times.py` | uses the site from a device in Los Angeles or Tokyo: every time shown is Swiss time, and "now" is now in Switzerland | #112 |
