@@ -26,6 +26,15 @@ any language, if the HTML or a script (app.js, pwa.js) uses an unknown key, if t
 the English dictionary, if a file holds another prefix's keys or unsorted keys, or if an informal form ("du", "tu") slips in. The translations were written without native review; have native speakers check them,
 the privacy notice above all, before showing the site widely.
 
+A label in another language can be much longer than the English, and the page has to fit a
+phone in each of them. The top navigation is where it showed (issue #116): in Italian, "Modalità
+passeggero" and "Disconnettersi" didn't fit side by side on most phones, and the page scrolled
+sideways. The account (name, demo badge, sign-out button) now goes to a row of its own under the
+mode switch when it doesn't fit next to it; where it fits, it stays on one row, the name cut short
+as before (`nav.tabs .nav-side` and `.account` in `style.css`).
+[test_browser_account_nav.py](../backend/tests/browser/test_browser_account_nav.py) checks the four
+languages at 320, 337, 360 and 390 px, in both modes.
+
 ## Endpoint
 
 - `GET  /i18n/<lang>.json` — public; a language's dictionary, merged from

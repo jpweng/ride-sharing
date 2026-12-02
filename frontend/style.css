@@ -623,16 +623,23 @@ header a { text-decoration: none; }
     margin: 0;
     padding: 6px 16px;
     justify-content: space-between;
-    flex-wrap: wrap; /* a long translated label moves the account to a second row */
+    /* The account goes to a second row when it doesn't fit next to the
+       mode switch (Italian's labels, on most phones), instead of pushing
+       the page wider than the screen. */
+    flex-wrap: wrap;
     border-bottom: 1px solid var(--border);
     background: var(--bg);
   }
-  /* The name, the badge and the sign-out button wrap as a group instead of
-     pushing the page wider than the screen. */
-  nav.tabs .account { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+  /* What must fit is the badge and the sign-out button. The name takes
+     the room that is left, cut short if need be, and isn't what sends the
+     account to a second row (contain: its own width counts for nothing;
+     a browser without it wraps a little sooner). */
+  nav.tabs .account { flex: 1 1 auto; min-width: 0; max-width: 100%; justify-content: flex-end; }
   nav.tabs .account:empty { display: none; }
   nav.tabs .account a {
+    flex: 1 1 0;
     min-width: 0;
+    contain: inline-size;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
