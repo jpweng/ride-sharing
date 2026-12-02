@@ -623,10 +623,13 @@ header a { text-decoration: none; }
     margin: 0;
     padding: 6px 16px;
     justify-content: space-between;
+    flex-wrap: wrap; /* a long translated label moves the account to a second row */
     border-bottom: 1px solid var(--border);
     background: var(--bg);
   }
-  nav.tabs .account { min-width: 0; }
+  /* The name, the badge and the sign-out button wrap as a group instead of
+     pushing the page wider than the screen. */
+  nav.tabs .account { min-width: 0; max-width: 100%; flex-wrap: wrap; }
   nav.tabs .account:empty { display: none; }
   nav.tabs .account a {
     min-width: 0;
