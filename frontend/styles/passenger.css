@@ -280,6 +280,8 @@ body[data-mode="passenger"].map-open.map-picking #map-hint {
 }
 .trip-times { font-size: 20px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
 .trip-duration { font-size: 14px; color: var(--muted); white-space: nowrap; }
+/* The day a trip ends on, when it isn't the one it starts on: after the times. */
+.trip-day { font-size: 14px; color: var(--muted); white-space: nowrap; }
 .trip-price {
   display: flex;
   flex: 0 1 auto;

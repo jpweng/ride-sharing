@@ -85,7 +85,8 @@ Asking drivers for a ride ("Ask drivers for this ride") needs a time at least 15
 ## Results
 
 A card starts with the passenger's trip, as a timetable shows a connection: when they leave and
-when they are there ("07:30 → 09:05"), how long that takes, and at the right its price for a seat,
+when they are there ("07:30 → 09:05"), with the day after it when that isn't the day they leave
+("23:20 → 00:38 (Sat, 5 Dec)", `arrivalDay` in `app.js`, issue #118), how long that takes, and at the right its price for a seat,
 with the train fare for the same distance under it. Those times are the passenger's own, not the
 car's: the car seldom passes at their door, and the walk to the pickup and from the drop-off is
 part of the trip (the search's `starts`, `arrives` and `total_min`, see
@@ -129,7 +130,8 @@ straight on the page, without the question.
 Public transport for the same trip is one line under that ("3 connections · 12:27 → 16:22 · 3 h 55
 min": the times of the connection to take, the next to leave or, to arrive by a time, the last
 that gets there), opened on a click: the stations, the ticket's price, and a row per connection,
-as plain text (times, transfers, the lines and who runs them) with a link to its tickets. The page
+as plain text (times, transfers, the lines and who runs them) with a link to its tickets. An
+arrival on another Swiss day than the departure names the day ("16:23 → 07:37 (Sat, 5 Dec)"). The page
 shows no operator's logo.
 
 The passenger's bookings and ride requests are listed below the search only when there are any.

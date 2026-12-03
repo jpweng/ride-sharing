@@ -1555,9 +1555,12 @@ function renderResults(arrived) {
 // (`priceHtml`: tripPrice's). The arrow at its end says the card opens
 // (styles/passenger.css).
 function tripLine(startIso, endIso, minutes, priceHtml) {
+  // A trip that ends on another day says which, after its times (arrivalDay).
+  const day = arrivalDay(startIso, endIso);
   return `<div class="trip-line">
     <span class="trip-when">
       <span class="trip-times">${fmtClock(startIso)} → ${fmtClock(endIso)}</span>
+      ${day ? `<span class="trip-day">(${esc(day)})</span>` : ""}
       <span class="trip-duration">${esc(fmtMinutes(Math.round(minutes)))}</span>
     </span>
     ${priceHtml}
@@ -1659,8 +1662,10 @@ function demoNote(m) {
 // A step of a trip in a card's details: its times, the sign of what the
 // passenger rides, and `html` (a few words, with smaller lines under them).
 function tripStep(icon, from, to, html) {
+  // The step that goes over midnight says the day it ends on, under its times.
+  const day = arrivalDay(from, to);
   return `<div class="combined-step">
-    <span class="combined-time">${fmtClock(from)} → ${fmtClock(to)}</span>
+    <span class="combined-time">${fmtClock(from)} → ${fmtClock(to)}${day ? `<span class="arrival-day">(${esc(day)})</span>` : ""}</span>
     <span class="combined-what">${icon}<span>${html}</span></span>
   </div>`;
 }
@@ -1993,7 +1998,7 @@ function renderTransitOption(transit) {
   const open = container.querySelector("details")?.open; // stays open when the language changes
   const first = transit.connections[0];
   const summary = t("transit.summary", {
-    count: transit.connections.length, departure: fmtClock(first.departure), arrival: fmtClock(first.arrival),
+    count: transit.connections.length, departure: fmtClock(first.departure), arrival: fmtArrival(first.departure, first.arrival),
     duration: fmtDuration(first.duration),
   });
   container.innerHTML = `<details class="transit-box alt"${open ? " open" : ""}>
@@ -2038,7 +2043,7 @@ function renderConnections(connections) {
     .map((c) => `
         <div class="pt-conn">
           <div class="pt-body">
-            <div class="pt-times"><span class="pt-clock">${fmtClock(c.departure)} → ${fmtClock(c.arrival)}</span><span class="pt-meta">${esc(connectionLength(c))}</span></div>
+            <div class="pt-times"><span class="pt-clock">${fmtClock(c.departure)} → ${fmtArrival(c.departure, c.arrival)}</span><span class="pt-meta">${esc(connectionLength(c))}</span></div>
             <div class="pt-lines">${esc(connectionLines(c))}</div>
           </div>
           ${ticketsLink(c)}
@@ -2105,6 +2110,30 @@ function fmtClock(iso) {
   const { date, timeZone } = swissInstant(String(iso || ""));
   if (isNaN(date.getTime())) return iso || "?";
   return date.toLocaleTimeString(I18N.locale(), { hour: "2-digit", minute: "2-digit", timeZone });
+}
+
+// The Swiss calendar day of an instant, "2026-12-05", or "" when unreadable.
+function swissDay(iso) {
+  const { date, timeZone } = swissInstant(String(iso || ""));
+  if (isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-CA", { timeZone });
+}
+
+// The day something ends on, "Sat, 5 Dec", when it isn't the day it starts
+// on; "" when it is (or when a time can't be read). A trip over midnight
+// says so wherever its two times stand next to each other: "16:23 → 07:37"
+// alone reads as arriving before it left.
+function arrivalDay(departure, arrival) {
+  const day = swissDay(arrival);
+  if (!day || !swissDay(departure) || day === swissDay(departure)) return "";
+  const { date, timeZone } = swissInstant(String(arrival));
+  return date.toLocaleDateString(I18N.locale(), { weekday: "short", day: "numeric", month: "short", timeZone });
+}
+
+// The arrival clock of a connection, with that day after it: "07:37 (Sat, 5 Dec)".
+function fmtArrival(departure, arrival) {
+  const day = arrivalDay(departure, arrival);
+  return day ? `${fmtClock(arrival)} (${day})` : fmtClock(arrival);
 }
 
 // transport.opendata.ch durations look like "00d01:44:00".
