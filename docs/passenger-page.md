@@ -87,7 +87,12 @@ Asking drivers for a ride ("Ask drivers for this ride") needs a time at least 15
 A card starts with the passenger's trip, as a timetable shows a connection: when they leave and
 when they are there ("07:30 → 09:05"), with the day after it when that isn't the day they leave
 ("23:20 → 00:38 (Sat, 5 Dec)", `arrivalDay` in `app.js`, issue #118), how long that takes, and at the right its price for a seat,
-with the train fare for the same distance under it. Those times are the passenger's own, not the
+with the train fare for the same distance under it. **A trip that starts on another day than the one searched says which**, on a line of its own
+above its times ("Sat, 5 Dec", `startDay` in `app.js`): a search at 23:50 finds drives after
+midnight and the first train of the morning, whose times alone read as tonight's. The same on
+each row of public transport and in its summary line ("3 connections · Sat, 5 Dec 05:33 →
+06:46"). The day is the search's own time's: for "Arrive by 01:00", a drive the evening before
+says so too. Those times are the passenger's own, not the
 car's: the car seldom passes at their door, and the walk to the pickup and from the drop-off is
 part of the trip (the search's `starts`, `arrives` and `total_min`, see
 [Search limits](search-limits.md#names-and-the-way-on-for-each-match)). A car that
