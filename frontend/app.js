@@ -1555,10 +1555,13 @@ function renderResults(arrived) {
 // (`priceHtml`: tripPrice's). The arrow at its end says the card opens
 // (styles/passenger.css).
 function tripLine(startIso, endIso, minutes, priceHtml) {
-  // A trip that ends on another day says which, after its times (arrivalDay).
-  const day = arrivalDay(startIso, endIso);
+  // A trip that starts on another day than the search is for says which,
+  // above its times (startDay); one that ends on another day than it
+  // starts, after them (arrivalDay).
+  const [starts, day] = [startDay(startIso), arrivalDay(startIso, endIso)];
   return `<div class="trip-line">
     <span class="trip-when">
+      ${starts ? `<span class="trip-start-day">${esc(starts)}</span>` : ""}
       <span class="trip-times">${fmtClock(startIso)} → ${fmtClock(endIso)}</span>
       ${day ? `<span class="trip-day">(${esc(day)})</span>` : ""}
       <span class="trip-duration">${esc(fmtMinutes(Math.round(minutes)))}</span>
@@ -1998,7 +2001,8 @@ function renderTransitOption(transit) {
   const open = container.querySelector("details")?.open; // stays open when the language changes
   const first = transit.connections[0];
   const summary = t("transit.summary", {
-    count: transit.connections.length, departure: fmtClock(first.departure), arrival: fmtArrival(first.departure, first.arrival),
+    count: transit.connections.length, departure: [startDay(first.departure), fmtClock(first.departure)].filter(Boolean).join(" "),
+    arrival: fmtArrival(first.departure, first.arrival),
     duration: fmtDuration(first.duration),
   });
   container.innerHTML = `<details class="transit-box alt"${open ? " open" : ""}>
@@ -2043,7 +2047,7 @@ function renderConnections(connections) {
     .map((c) => `
         <div class="pt-conn">
           <div class="pt-body">
-            <div class="pt-times"><span class="pt-clock">${fmtClock(c.departure)} → ${fmtArrival(c.departure, c.arrival)}</span><span class="pt-meta">${esc(connectionLength(c))}</span></div>
+            <div class="pt-times">${startDay(c.departure) ? `<span class="pt-day">${esc(startDay(c.departure))}</span>` : ""}<span class="pt-clock">${fmtClock(c.departure)} → ${fmtArrival(c.departure, c.arrival)}</span><span class="pt-meta">${esc(connectionLength(c))}</span></div>
             <div class="pt-lines">${esc(connectionLines(c))}</div>
           </div>
           ${ticketsLink(c)}
@@ -2128,6 +2132,15 @@ function arrivalDay(departure, arrival) {
   if (!day || !swissDay(departure) || day === swissDay(departure)) return "";
   const { date, timeZone } = swissInstant(String(arrival));
   return date.toLocaleDateString(I18N.locale(), { weekday: "short", day: "numeric", month: "short", timeZone });
+}
+
+// The day a trip of a search starts on, "Sat, 5 Dec", when it isn't the
+// day the search is for (its own time's). A search late in the evening
+// finds drives after midnight and the first train of the morning: their
+// times alone read as tonight's. "" otherwise, and outside a search.
+function startDay(start) {
+  const asked = lastResults && lastResults.asked && lastResults.asked.time;
+  return asked ? arrivalDay(asked, start) : "";
 }
 
 // The arrival clock of a connection, with that day after it: "07:37 (Sat, 5 Dec)".

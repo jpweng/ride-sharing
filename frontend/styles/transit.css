@@ -76,6 +76,8 @@ details.transit-box > :last-child:not(summary) { margin-bottom: 8px; }
 .pt-body { flex: 1; min-width: 0; }
 .pt-times { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .pt-clock { font-size: 14px; font-weight: 600; white-space: nowrap; }
+/* The day a connection leaves on, when it isn't the day searched: above its times. */
+.pt-day { flex-basis: 100%; font-size: 12px; font-weight: 700; }
 .pt-meta { font-size: 12px; color: var(--muted); }
 .pt-lines { margin-top: 2px; font-size: 12px; color: var(--muted); }
 
