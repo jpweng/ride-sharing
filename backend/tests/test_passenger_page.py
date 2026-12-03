@@ -200,7 +200,7 @@ def test_public_transport_is_one_line_of_plain_rows():
     option = app[app.index("function renderTransitOption(transit) {"):app.index("function renderFare(priced) {")]
     assert "<details" in option and 't("transit.summary"' in option
     # The line gives the first connection's two times: the one to take (transit.py puts it first).
-    assert "departure: fmtClock(first.departure), arrival: fmtClock(first.arrival)," in option
+    assert "departure: fmtClock(first.departure), arrival: fmtArrival(first.departure, first.arrival)," in option
     for lang in ("en", "de", "fr", "it"):
         texts = json.loads((FRONTEND / "i18n" / lang / "transit.json").read_text())
         for form in ("one", "other"):

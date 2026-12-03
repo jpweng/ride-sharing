@@ -129,7 +129,8 @@ straight on the page, without the question.
 Public transport for the same trip is one line under that ("3 connections · 12:27 → 16:22 · 3 h 55
 min": the times of the connection to take, the next to leave or, to arrive by a time, the last
 that gets there), opened on a click: the stations, the ticket's price, and a row per connection,
-as plain text (times, transfers, the lines and who runs them) with a link to its tickets. The page
+as plain text (times, transfers, the lines and who runs them) with a link to its tickets. An
+arrival on another Swiss day than the departure names the day ("16:23 → 07:37 (Sat, 5 Dec)"). The page
 shows no operator's logo.
 
 The passenger's bookings and ride requests are listed below the search only when there are any.

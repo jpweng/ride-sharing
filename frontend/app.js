@@ -1993,7 +1993,7 @@ function renderTransitOption(transit) {
   const open = container.querySelector("details")?.open; // stays open when the language changes
   const first = transit.connections[0];
   const summary = t("transit.summary", {
-    count: transit.connections.length, departure: fmtClock(first.departure), arrival: fmtClock(first.arrival),
+    count: transit.connections.length, departure: fmtClock(first.departure), arrival: fmtArrival(first.departure, first.arrival),
     duration: fmtDuration(first.duration),
   });
   container.innerHTML = `<details class="transit-box alt"${open ? " open" : ""}>
@@ -2038,7 +2038,7 @@ function renderConnections(connections) {
     .map((c) => `
         <div class="pt-conn">
           <div class="pt-body">
-            <div class="pt-times"><span class="pt-clock">${fmtClock(c.departure)} → ${fmtClock(c.arrival)}</span><span class="pt-meta">${esc(connectionLength(c))}</span></div>
+            <div class="pt-times"><span class="pt-clock">${fmtClock(c.departure)} → ${fmtArrival(c.departure, c.arrival)}</span><span class="pt-meta">${esc(connectionLength(c))}</span></div>
             <div class="pt-lines">${esc(connectionLines(c))}</div>
           </div>
           ${ticketsLink(c)}
@@ -2105,6 +2105,25 @@ function fmtClock(iso) {
   const { date, timeZone } = swissInstant(String(iso || ""));
   if (isNaN(date.getTime())) return iso || "?";
   return date.toLocaleTimeString(I18N.locale(), { hour: "2-digit", minute: "2-digit", timeZone });
+}
+
+// The Swiss calendar day of an instant, "2026-12-05", or "" when unreadable.
+function swissDay(iso) {
+  const { date, timeZone } = swissInstant(String(iso || ""));
+  if (isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-CA", { timeZone });
+}
+
+// The arrival clock of a connection; with the day too ("07:37 (Sat, Dec 5)")
+// when it is not the day of the departure, so an overnight trip doesn't
+// read as arriving before it left.
+function fmtArrival(departure, arrival) {
+  const clock = fmtClock(arrival);
+  const day = swissDay(arrival);
+  if (!day || day === swissDay(departure)) return clock;
+  const { date, timeZone } = swissInstant(String(arrival));
+  const label = date.toLocaleDateString(I18N.locale(), { weekday: "short", day: "numeric", month: "short", timeZone });
+  return `${clock} (${label})`;
 }
 
 // transport.opendata.ch durations look like "00d01:44:00".
