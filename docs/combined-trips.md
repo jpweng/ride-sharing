@@ -184,7 +184,9 @@ their towns there. Then how much quicker than public transport alone it is, when
 or a pickup more than 1 km from the passenger's own end of the trip is said on the card: with the
 walk the trip's times count ("20 min on foot to the pickup (1.3 km)"), or, too far to walk, the
 distance alone. A trip that ends on another day than it starts says which after its times
-("21:55 → 06:58 (Sat, 5 Dec)"), and so does, in the details, the step that goes over midnight.
+("21:55 → 06:58 (Sat, 5 Dec)"), and so does, in the details, the step that goes over midnight;
+one that starts on another day than the one searched says which above its times
+([The passenger page](passenger-page.md#results)).
 Its details give the same steps once more, with what the card leaves out: their
 times and the stops'
 full names; under the ride, how far the car passes and the seat's price; under a connection, how

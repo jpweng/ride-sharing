@@ -282,6 +282,9 @@ body[data-mode="passenger"].map-open.map-picking #map-hint {
 .trip-duration { font-size: 14px; color: var(--muted); white-space: nowrap; }
 /* The day a trip ends on, when it isn't the one it starts on: after the times. */
 .trip-day { font-size: 14px; color: var(--muted); white-space: nowrap; }
+/* The day it starts on, when it isn't the day searched: a line of its own
+   above the times, as a timetable heads the connections of the next day. */
+.trip-start-day { flex-basis: 100%; font-size: 13px; font-weight: 700; }
 .trip-price {
   display: flex;
   flex: 0 1 auto;

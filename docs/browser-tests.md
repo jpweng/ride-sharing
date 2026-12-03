@@ -95,6 +95,7 @@ and back.
 | `test_browser_price_loading.py` | reads a card whose ticket price the server is still asking for: "Loading the price…", then the price in place, the card still open; what shows when the price never comes | |
 | `test_browser_account_nav.py` | switches language on a phone, signed in: the sign-out button stays on the screen, on a second row where the labels are long | #116 |
 | `test_browser_transit_overnight.py` | reads trips that end after midnight: the connection, the card and the step that crosses it name the day | #118 |
+| `test_browser_start_day.py` | searches late in the evening: a trip that leaves the next day says which day, on cards and on public transport's rows | |
 | `test_browser_ticket_price.py` | reads what a ticket costs: the estimate, or "price on SBB's site" on a line the tariff says nothing about | #94 |
 | `test_browser_transit_loading.py` | waits for public transport under "Nobody is driving this way": the page says it is checking public transport | |
 | `test_browser_place_search.py` | types a place while one of the two place services is slow, down or never answers: the list shows what the other one found, and adds the late places at their rank; the lines that answer the typed words best come first | |
