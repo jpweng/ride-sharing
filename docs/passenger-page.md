@@ -85,7 +85,8 @@ Asking drivers for a ride ("Ask drivers for this ride") needs a time at least 15
 ## Results
 
 A card starts with the passenger's trip, as a timetable shows a connection: when they leave and
-when they are there ("07:30 → 09:05"), how long that takes, and at the right its price for a seat,
+when they are there ("07:30 → 09:05"), with the day after it when that isn't the day they leave
+("23:20 → 00:38 (Sat, 5 Dec)", `arrivalDay` in `app.js`, issue #118), how long that takes, and at the right its price for a seat,
 with the train fare for the same distance under it. Those times are the passenger's own, not the
 car's: the car seldom passes at their door, and the walk to the pickup and from the drop-off is
 part of the trip (the search's `starts`, `arrives` and `total_min`, see

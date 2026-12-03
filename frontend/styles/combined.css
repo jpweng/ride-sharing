@@ -16,6 +16,9 @@
   font-size: 14px;
 }
 .combined-time { flex: none; min-width: 108px; font-weight: 700; white-space: nowrap; }
+/* The day a step ends on, when it goes over midnight: under its times, so
+   the column keeps its width. */
+.combined-time .arrival-day { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
 .combined-what { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
 .combined-what .pt-icon {
   flex: none;

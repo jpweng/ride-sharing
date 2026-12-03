@@ -1555,9 +1555,12 @@ function renderResults(arrived) {
 // (`priceHtml`: tripPrice's). The arrow at its end says the card opens
 // (styles/passenger.css).
 function tripLine(startIso, endIso, minutes, priceHtml) {
+  // A trip that ends on another day says which, after its times (arrivalDay).
+  const day = arrivalDay(startIso, endIso);
   return `<div class="trip-line">
     <span class="trip-when">
       <span class="trip-times">${fmtClock(startIso)} → ${fmtClock(endIso)}</span>
+      ${day ? `<span class="trip-day">(${esc(day)})</span>` : ""}
       <span class="trip-duration">${esc(fmtMinutes(Math.round(minutes)))}</span>
     </span>
     ${priceHtml}
@@ -1659,8 +1662,10 @@ function demoNote(m) {
 // A step of a trip in a card's details: its times, the sign of what the
 // passenger rides, and `html` (a few words, with smaller lines under them).
 function tripStep(icon, from, to, html) {
+  // The step that goes over midnight says the day it ends on, under its times.
+  const day = arrivalDay(from, to);
   return `<div class="combined-step">
-    <span class="combined-time">${fmtClock(from)} → ${fmtClock(to)}</span>
+    <span class="combined-time">${fmtClock(from)} → ${fmtClock(to)}${day ? `<span class="arrival-day">(${esc(day)})</span>` : ""}</span>
     <span class="combined-what">${icon}<span>${html}</span></span>
   </div>`;
 }
@@ -2114,16 +2119,21 @@ function swissDay(iso) {
   return date.toLocaleDateString("en-CA", { timeZone });
 }
 
-// The arrival clock of a connection; with the day too ("07:37 (Sat, Dec 5)")
-// when it is not the day of the departure, so an overnight trip doesn't
-// read as arriving before it left.
-function fmtArrival(departure, arrival) {
-  const clock = fmtClock(arrival);
+// The day something ends on, "Sat, 5 Dec", when it isn't the day it starts
+// on; "" when it is (or when a time can't be read). A trip over midnight
+// says so wherever its two times stand next to each other: "16:23 → 07:37"
+// alone reads as arriving before it left.
+function arrivalDay(departure, arrival) {
   const day = swissDay(arrival);
-  if (!day || day === swissDay(departure)) return clock;
+  if (!day || !swissDay(departure) || day === swissDay(departure)) return "";
   const { date, timeZone } = swissInstant(String(arrival));
-  const label = date.toLocaleDateString(I18N.locale(), { weekday: "short", day: "numeric", month: "short", timeZone });
-  return `${clock} (${label})`;
+  return date.toLocaleDateString(I18N.locale(), { weekday: "short", day: "numeric", month: "short", timeZone });
+}
+
+// The arrival clock of a connection, with that day after it: "07:37 (Sat, 5 Dec)".
+function fmtArrival(departure, arrival) {
+  const day = arrivalDay(departure, arrival);
+  return day ? `${fmtClock(arrival)} (${day})` : fmtClock(arrival);
 }
 
 // transport.opendata.ch durations look like "00d01:44:00".
