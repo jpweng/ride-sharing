@@ -63,6 +63,14 @@ def _proposed(page):
     return page.locator(".pick-popup .pick-name").text_content()
 
 
+def _use_this_place(page):
+    """The card's button; the page takes the place a moment after the click,
+    then closes the map. What the To field then says."""
+    page.locator(".pick-popup button", has_text="Use this place").click()
+    page.wait_for_function("!document.body.classList.contains('map-open')")
+    return page.locator("#name-ride-destination").input_value()
+
+
 def _limit_ms(page):
     limit_ms = page.evaluate("PICK_LOOKUP_LIMIT_MS")
     assert limit_ms <= LONGEST_WAIT_MS
@@ -74,9 +82,7 @@ def test_the_place_clicked_is_proposed_and_can_be_used(page):
     open_ride_page(page)
     _click_on_the_map(page)
     assert _proposed(page) == RESTAURANT_NAME
-    page.locator(".pick-popup button", has_text="Use this place").click()
-    assert page.locator("#name-ride-destination").input_value() == RESTAURANT_NAME
-    assert not page.evaluate("document.body.classList.contains('map-open')")
+    assert _use_this_place(page) == RESTAURANT_NAME
 
 
 def test_a_place_lookup_that_never_answers_gives_way_to_the_town(page):
@@ -91,8 +97,7 @@ def test_a_place_lookup_that_never_answers_gives_way_to_the_town(page):
 
     page.clock.fast_forward(_limit_ms(page))
     assert _proposed(page) == "Bern"
-    page.locator(".pick-popup button", has_text="Use this place").click()
-    assert page.locator("#name-ride-destination").input_value() == "Bern"
+    assert _use_this_place(page) == "Bern"
 
 
 def test_with_both_lookups_stuck_the_card_proposes_the_point_itself(page):
