@@ -122,6 +122,12 @@ const PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse";
 // then under about 20 m).
 const PICK_PLACE_ZOOM = 13;
 const PICK_OTHERS_SHOWN = 3;
+// What is at the point clicked comes from other people's servers (Photon
+// for the place, Nominatim for the town): one that is slow or down must not
+// leave the card on "Loading…". A lookup that hasn't answered by then
+// counts as having found nothing: the card proposes the town, or the
+// point's coordinates.
+const PICK_LOOKUP_LIMIT_MS = 3000;
 const PICK_STATION_VALUES = new Set(["station", "halt", "stop"]);
 let pickLookup = 0;
 
@@ -133,14 +139,15 @@ function metersPerPixel(lat) {
 // [{label, detail, lat, lon, kind}]. A named place within a finger's width
 // of the click is the one meant; otherwise the nearest address, then the
 // named places around. [] when nothing is known there (or Photon can't be
-// reached).
+// reached, or doesn't answer in time).
 async function placesAt(lat, lon) {
   const mpp = metersPerPixel(lat);
   const reach = Math.min(300, Math.max(40, 40 * mpp)); // metres around the click
   const finger = Math.min(150, Math.max(15, 15 * mpp));
   try {
     const resp = await fetch(
-      `${PHOTON_REVERSE_URL}?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&limit=12&radius=${(reach / 1000).toFixed(3)}&lang=${photonLang()}`
+      `${PHOTON_REVERSE_URL}?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&limit=12&radius=${(reach / 1000).toFixed(3)}&lang=${photonLang()}`,
+      { signal: timeLimit(PICK_LOOKUP_LIMIT_MS) }
     );
     if (!resp.ok) throw new Error("place lookup failed");
     const named = [];
@@ -316,7 +323,7 @@ async function reverseGeocode(lat, lon) {
   try {
     const resp = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14&accept-language=${I18N.lang()}`,
-      { headers: { Accept: "application/json" } }
+      { headers: { Accept: "application/json" }, signal: timeLimit(PICK_LOOKUP_LIMIT_MS) }
     );
     if (!resp.ok) throw new Error("reverse geocode failed");
     const data = await resp.json();
