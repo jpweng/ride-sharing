@@ -80,7 +80,8 @@ and back.
 - Check that the test fails without the change it is for.
 - A place search is answered by the test too (`test_browser_place_fields.py`): the fields ask
   photon.komoot.io and geo.admin.ch, which a test never reaches. `Source` in
-  `test_browser_place_search.py` answers one of them late, never or with an error.
+  `test_browser_place_search.py` answers one of them late, never or with an error; it does the
+  same for the lookups of a click on the map (`test_browser_map_pick.py`).
 
 ## What is covered
 

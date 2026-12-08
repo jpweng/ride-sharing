@@ -190,6 +190,12 @@ answering, both down) in a browser. What no test here can see is the services th
 places are missing from the list for as long as Photon is down, and the remedy for that is the one
 under "Limits" above (self-hosting Photon, or a paid service).
 
+A click on the map had no limit of its own. On 2026-12-08 Photon took 13 to 45 seconds, and the
+card on the map said "Loading…" for as long. Each of the click's two lookups (Photon for the place,
+Nominatim for the town) is now given up on after 3 s (`PICK_LOOKUP_LIMIT_MS`): the card proposes
+the town in place of the place, or the point's coordinates
+(`backend/tests/browser/test_browser_map_pick.py`).
+
 ### The best matches first
 
 The list had no ranking of its own: towns, then named places, then addresses, each in its source's

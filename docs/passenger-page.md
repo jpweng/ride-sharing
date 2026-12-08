@@ -23,7 +23,9 @@ map in [frontend/app.js](../frontend/app.js).
   address, with the other places right next to it); "Use this place" takes it and closes the map.
   Zoomed out too far to tell places apart, a click proposes the town. The places come from
   Photon's reverse search on OpenStreetMap data (`placesAt` in `app.js`), and the driver's form
-  and the driver's areas pick the same way.
+  and the driver's areas pick the same way. A lookup that hasn't answered after 3 s
+  (`PICK_LOOKUP_LIMIT_MS`) is given up on: the card then proposes the town, and the point's
+  coordinates if the town's lookup doesn't answer either.
 - The round button swaps the two.
 - A field always shows the place the search uses: left with other words than that place's name
   (emptied, half typed, the map closed without picking), it shows the name again.
