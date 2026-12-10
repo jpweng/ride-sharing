@@ -472,8 +472,9 @@ const MAX_POI_SUGGESTIONS = 4;
 
 async function searchNamedPlaces(query) {
   try {
-    // Places near where the map is looking first.
-    const center = map.getCenter();
+    // Places near where the map is looking first (wrap: a map dragged
+    // around the world counts its longitudes past 180).
+    const center = map.getCenter().wrap();
     const resp = await fetch(
       `${PLACES_URL}?q=${encodeURIComponent(query.slice(0, PLACES_QUERY_MAX))}&limit=12&lang=${I18N.lang()}&lat=${center.lat.toFixed(4)}&lon=${center.lng.toFixed(4)}`,
       { signal: timeLimit(PLACE_SEARCH_LIMIT_MS) }
