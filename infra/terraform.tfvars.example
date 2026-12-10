@@ -21,4 +21,4 @@
 # ses_sandbox_test_recipients = ["tester@example.ch"]
 
 # aws_region    = "eu-north-1"
-# instance_type = "t4g.small"
+# instance_type = "t4g.medium"

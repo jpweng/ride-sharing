@@ -51,6 +51,38 @@ resource "aws_ecr_lifecycle_policy" "routing" {
   })
 }
 
+# Place search (Photon + the places of Switzerland and Liechtenstein), built
+# from places/ by the "Places data" workflow. About 1.1 GB per image: keep
+# only the one in use and the one before.
+resource "aws_ecr_repository" "places" {
+  name = "${var.project}-places"
+
+  image_tag_mutability = "MUTABLE"
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+}
+
+resource "aws_ecr_lifecycle_policy" "places" {
+  repository = aws_ecr_repository.places.name
+
+  policy = jsonencode({
+    rules = [{
+      rulePriority = 1
+      description  = "Keep the 2 most recent place search images"
+      selection = {
+        tagStatus   = "any"
+        countType   = "imageCountMoreThan"
+        countNumber = 2
+      }
+      action = {
+        type = "expire"
+      }
+    }]
+  })
+}
+
 resource "aws_ecr_lifecycle_policy" "keep_recent" {
   for_each = {
     app   = aws_ecr_repository.app.name

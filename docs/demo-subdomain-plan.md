@@ -41,7 +41,7 @@ sites. Real accounts, searches and notifications would sit next to fictional one
 query would need a filter by site. With two databases, the two sites can't leak into each
 other, and the demo can be wiped at any time without touching real data.
 
-**Memory:** the server has 2 GiB. Current limits are OSRM 768 MB (mostly page cache, which
+**Memory:** the server has 4 GiB. Current limits are OSRM 768 MB (mostly page cache, which
 shrinks under pressure), app 512 MB and proxy 128 MB, and the OS takes about 350 MB. A second
 app with a 384–512 MB limit fits if OSRM's cache gives way. Measure with `docker stats` under
 the load test (`loadtest/`) before deciding on a bigger instance.

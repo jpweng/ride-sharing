@@ -40,7 +40,7 @@
 #                           the site depends on, the failures in the log (see
 #                           docs/outside-services.md)
 #
-# Memory limits (the server has 2 GiB, see infra/variables.tf; the OS and
+# Memory limits (the server has 4 GiB, see infra/variables.tf; the OS and
 # Docker take ~350 MB): the app peaked at ~260 MB in the load test
 # (loadtest/). OSRM maps its ~1 GB of data files (--mmap) and reads them
 # through the page cache: its limit caps that cache, which the kernel

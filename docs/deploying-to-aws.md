@@ -1,7 +1,7 @@
 # Deploying to AWS
 
-Infrastructure is Terraform in [infra/](../infra/): one Graviton EC2 server (`t4g.small`: 2 vCPUs,
-2 GiB, Ubuntu 24.04) in `eu-north-1` (Stockholm, the AWS project's only allowed Region), running
+Infrastructure is Terraform in [infra/](../infra/): one Graviton EC2 server (`t4g.medium`: 2 vCPUs,
+4 GiB, Ubuntu 24.04) in `eu-north-1` (Stockholm, the AWS project's only allowed Region), running
 Docker Compose ([deploy/compose.yaml](../deploy/compose.yaml)), each container with a memory limit:
 
 - **proxy**: Caddy ([deploy/caddy/Caddyfile](../deploy/caddy/Caddyfile)), which handles HTTPS via
@@ -21,8 +21,9 @@ Docker Compose ([deploy/compose.yaml](../deploy/compose.yaml)), each container w
 The SQLite database lives on a separate EBS volume mounted at `/data`, with daily snapshots kept for
 7 days, so it survives redeploys and even replacing the server. There's no load balancer and no SSH:
 the server has a fixed Elastic IP that accepts only ports 80/443, and you get a shell through SSM
-Session Manager. Expect roughly $18/month: the instance (~$12.60), the IPv4 address (~$3.65), the
-disks and snapshots (~$1), the DNS zone ($0.50), the routing images in ECR (~$0.15), and the
+Session Manager. Expect roughly $32/month: the instance (~$25), the IPv4 address (~$3.65), the
+disks and snapshots (~$2), the DNS zone ($0.50), the routing and place search images in ECR
+(~$0.40), and the
 alarms ($0.10 each: the uptime alarm and one per [outside service](outside-services.md)). The domain itself is billed by Hostpoint. The routing data is built on
 GitHub's free arm64 runners (public repository).
 

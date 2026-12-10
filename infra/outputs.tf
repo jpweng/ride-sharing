@@ -29,6 +29,10 @@ output "ecr_routing_repository_url" {
   value = aws_ecr_repository.routing.repository_url
 }
 
+output "ecr_places_repository_url" {
+  value = aws_ecr_repository.places.repository_url
+}
+
 output "github_deploy_user" {
   description = "IAM user whose access key goes into the GitHub secrets AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY."
   value       = aws_iam_user.github_deploy.name
@@ -41,6 +45,7 @@ output "github_actions_variables" {
     ECR_REPOSITORY_URL         = aws_ecr_repository.app.repository_url
     ECR_PROXY_REPOSITORY_URL   = aws_ecr_repository.proxy.repository_url
     ECR_ROUTING_REPOSITORY_URL = aws_ecr_repository.routing.repository_url # routing/, monthly
+    ECR_PLACES_REPOSITORY_URL  = aws_ecr_repository.places.repository_url  # places/
     SERVER_NAME                = var.project
     LOG_GROUP                  = aws_cloudwatch_log_group.app.name
     # Caddy site addresses: ":80" serves plain HTTP on any hostname/IP; domain

@@ -42,9 +42,12 @@ resource "aws_instance" "app" {
     http_put_response_hop_limit = 2
   }
 
+  # The system, 1 GiB of swap and the images: routing ~1.1 GB and the place
+  # search ~1.7 GB, each twice while a deploy replaces it. Growing it
+  # changes the volume in place; the file system follows at the next boot.
   root_block_device {
     volume_type = "gp3"
-    volume_size = 10
+    volume_size = 20
     encrypted   = true
   }
 
@@ -142,7 +145,7 @@ data "aws_iam_policy_document" "app" {
       "ecr:BatchGetImage",
       "ecr:GetDownloadUrlForLayer",
     ]
-    resources = [aws_ecr_repository.app.arn, aws_ecr_repository.proxy.arn, aws_ecr_repository.routing.arn]
+    resources = [aws_ecr_repository.app.arn, aws_ecr_repository.proxy.arn, aws_ecr_repository.routing.arn, aws_ecr_repository.places.arn]
   }
 
   statement {
