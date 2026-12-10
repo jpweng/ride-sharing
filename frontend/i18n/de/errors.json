@@ -48,6 +48,7 @@
   "errors.photo_invalid": "Diese Datei ist kein Foto, das wir verwenden können.",
   "errors.photo_too_large": "Dieses Foto ist zu gross.",
   "errors.photos_unavailable": "Fotos können im Moment nicht gespeichert werden. Bitte versuchen Sie es später noch einmal.",
+  "errors.places_unavailable": "Die Ortssuche ist zurzeit nicht verfügbar. Bitte versuchen Sie es später noch einmal.",
   "errors.price_too_high": "Dieser Preis liegt über dem Maximum für diese Fahrt.",
   "errors.price_too_low": "Dieser Preis liegt unter dem Minimum für diese Fahrt.",
   "errors.profile_incomplete": "Bitte richten Sie zuerst Ihr Konto fertig ein.",

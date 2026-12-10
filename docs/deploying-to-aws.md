@@ -19,7 +19,8 @@ Docker Compose ([deploy/compose.yaml](../deploy/compose.yaml)), each container w
 - **osrm**: the routing server, see [Routing](routing.md).
 
 The SQLite database lives on a separate EBS volume mounted at `/data`, with daily snapshots kept for
-7 days, so it survives redeploys and even replacing the server. There's no load balancer and no SSH:
+7 days, so it survives redeploys and even replacing the server. The volume also holds the index of
+named places (about 250 MB), fetched at each deploy: see [Place search](place-search.md). There's no load balancer and no SSH:
 the server has a fixed Elastic IP that accepts only ports 80/443, and you get a shell through SSM
 Session Manager. Expect roughly $18/month: the instance (~$12.60), the IPv4 address (~$3.65), the
 disks and snapshots (~$1), the DNS zone ($0.50), the routing images in ECR (~$0.15), and the

@@ -6,8 +6,9 @@ OpenStreetMap data. Since 8 December 2026 it answers in 13 to 45 seconds for hou
 its usage policy now reserves it for occasional searches: anything else should run its own Photon.
 
 [backend/places.py](../backend/places.py) is what the site is moving to: a small index of the same
-places, made from the same data, read by the app itself. **The pages don't use it yet**: this
-describes the index, how it is built, and why it is this and not Photon.
+places, made from the same data, read by the app itself and asked over two routes of the API,
+below. **The pages don't use it yet**: this describes the index, how it is built, how it reaches the
+server, and why it is this and not Photon.
 
 ## The choice: simple and low-cost now, Photon for production
 
@@ -101,6 +102,49 @@ Both answers are Photon's GeoJSON (`{"features": [{"geometry": {"coordinates": [
 "properties": {"name", "city", "street", "housenumber", "postcode", "countrycode", "country",
 "osm_key", "osm_value"}}]}`), so the pages' code reads them as it read Photon's.
 
+## The API
+
+Two routes ([backend/routes/places.py](../backend/routes/places.py)), public like the search of
+drives: the address fields are there before anybody signs in. They only read the index.
+
+| Route | Parameters | Answers |
+|---|---|---|
+| `GET /api/places` | `q` (what is typed, 200 characters at most), optional `lat` and `lon` (where the map is looking), `limit` (1 to 20, 12 without), `lang` (two letters, for the country's name) | the places found, the best match first |
+| `GET /api/places/at` | `lat`, `lon`, optional `radius` in metres (up to 1000, 100 without), `lang` | the places and addresses within the radius, nearest first |
+
+Errors: 422 for a parameter that is missing or out of its range; 503 `places_unavailable` where
+there is no index to read (a developer's machine, a server before its first one arrived, a file
+that isn't one). The pages then show no named places, as when Photon's server didn't answer.
+
+## How the index reaches the server
+
+The index is data, not code: it isn't in the app's image. It is published as files of this
+repository's `places-index` release, and each server fetches it at its deploys.
+
+1. On `main`, the *Places index* workflow builds the index, packs it
+   ([places/pack-index.sh](../places/pack-index.sh)), has the app's image fetch and read what it
+   packed, and uploads two files to the release:
+   `places-v1.db.zst`, the index compressed, and `places-v1.json`, which describes it (its SHA-256
+   and size, its size unpacked, the places it holds, the date of their data). The number is the
+   index's layout (`places.SCHEMA_VERSION`): code that reads another layout asks for other files.
+   Then it starts a deploy. It runs when the index's code changes, on the 3rd of each month for
+   fresh data, and by hand.
+2. At each deploy, before the app starts, [deploy/deploy.sh](../deploy/deploy.sh) runs
+   [backend/places_fetch.py](../backend/places_fetch.py) in the app's image, as the app's user. It
+   reads the small file, and downloads the index only when it is another one than the server has:
+   to a file next to it on the data volume, checked against what was announced (SHA-256, sizes, the
+   number of places), then put in its place in one move.
+3. The app reads `/data/places.db` (`PLACES_DB` in [deploy/compose.yaml](../deploy/compose.yaml)).
+   It notices a file that was replaced and reads the new one, without a restart.
+
+A deploy never fails because of the index. When nothing is published yet, GitHub doesn't answer,
+the file isn't the one announced, or the disk has less than 1 GB left beside the new index (the
+site's database is on the same volume), the deploy's log says why, the index stays as it was, and
+the site goes on with it, or without named places if it had none.
+
+On a developer's machine: `python backend/places_fetch.py places.db` fetches the published index,
+and `PLACES_DB=places.db` makes the app read it.
+
 ## Building and measuring it
 
 - [places/build-index.sh](../places/build-index.sh) downloads the five countries' files one after
@@ -110,9 +154,9 @@ Both answers are Photon's GeoJSON (`{"features": [{"geometry": {"coordinates": [
 - [places/measure-index.py](../places/measure-index.py) times the pages' questions against an index
   (a search per letter typed, lookups of points in town centres) and lists what a few searches
   find, across the border too.
-- [.github/workflows/places-index.yml](../.github/workflows/places-index.yml) runs both on pull
-  requests that change any of this, and by hand (*Places index* → *Run workflow*); the tables are in
-  the run's summary. Nothing is published or deployed yet.
+- [.github/workflows/places-index.yml](../.github/workflows/places-index.yml) runs both, and packs
+  the index: on pull requests that change any of this, where nothing is published, and on `main`,
+  where the index is then published and deployed (above). The tables are in the run's summary.
 
 The run of 10 December 2026, on GitHub's arm64 runner:
 
@@ -138,4 +182,5 @@ python backend/places.py at places.db 46.9480 7.4474 100
 ```
 
 `backend/tests/test_places.py` covers what goes into the index and what the two questions answer,
-on a handful of made-up lines.
+on a handful of made-up lines; `test_places_api.py` the two routes; `test_places_fetch.py` the
+download: what is fetched, and every way it gives up and leaves the index as it was.

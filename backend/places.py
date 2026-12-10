@@ -407,6 +407,8 @@ SMALL_WORDS = frozenset(
 MAX_WORDS = 8
 MAX_WORD_LENGTH = 40
 
+CACHE_KB = 512
+
 _local = threading.local()
 _missing_said = False
 
@@ -428,13 +430,22 @@ def available() -> bool:
 
 
 def _conn() -> sqlite3.Connection:
-    """This thread's connection to the index, which nothing writes to."""
+    """This thread's connection to the index, which nothing writes to. A
+    newer index takes the place of the file in one move (places_fetch.py):
+    the connection is then opened again, on the new one."""
     path = db_path()
+    found = os.stat(path)
+    file = (path, found.st_ino, found.st_mtime_ns)
     conn = getattr(_local, "conn", None)
-    if conn is None or getattr(_local, "path", None) != path:
+    if conn is None or getattr(_local, "file", None) != file:
+        if conn is not None:
+            conn.close()
         conn = sqlite3.connect(f"file:{path}?mode=ro&immutable=1", uri=True)
         conn.row_factory = sqlite3.Row
-        _local.conn, _local.path = conn, path
+        # Each request thread has a connection: a small cache of its own,
+        # the system's file cache does the rest.
+        conn.execute(f"PRAGMA cache_size = -{CACHE_KB}")
+        _local.conn, _local.file = conn, file
     return conn
 
 

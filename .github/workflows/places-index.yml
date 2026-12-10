@@ -2,20 +2,32 @@ name: Places index
 
 # Builds the index of named places (backend/places.py, see places/ and
 # docs/place-search.md) from OpenStreetMap's places, and measures it: its
-# size, the time the pages' questions take, what a few of them find. On pull
-# requests that change it, and by hand. Nothing is published or deployed.
+# size, the time the pages' questions take, what a few of them find.
+#
+# On main (when the index's code changes, monthly for fresh data, or by
+# hand) it then publishes the index as two files of this repository's
+# "places-index" release and redeploys: the server fetches the index at each
+# deploy (backend/places_fetch.py). Pull requests build, measure and pack
+# without publishing anything.
 
 on:
+  schedule:
+    - cron: "47 3 3 * *" # 03:47 UTC on the 3rd of each month
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [backend/places.py, places/**, .github/workflows/places-index.yml]
   pull_request:
     paths: [backend/places.py, places/**, .github/workflows/places-index.yml]
 
 permissions:
   contents: read
 
+# A newer run of a pull request replaces the one before; on main each run
+# is left to finish what it publishes.
 concurrency:
   group: places-index-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -30,7 +42,81 @@ jobs:
       - name: Measure it
         run: python3 places/measure-index.py places/.work/places.db >> places/.work/report.md
 
+      - name: Pack it
+        run: |
+          echo >> places/.work/report.md
+          places/pack-index.sh places/.work/places.db places/.work/packed >> places/.work/report.md
+          cat places/.work/packed/*.json
+
+      # What the server will do with it, with the app's image: the fetch
+      # itself (backend/places_fetch.py), the files read from the folder in
+      # place of the release, then a search. Nothing is published that the
+      # image can't unpack and read.
+      - name: Fetch it with the app's image
+        run: |
+          docker build -q -t places-app .
+          docker run --rm -v "$PWD/places/.work/packed:/packed:ro" -e PLACES_DB=/tmp/places.db places-app python -c '
+          import sys
+          sys.path.insert(0, "backend")
+          import places, places_fetch
+          places_fetch.SPARE_BYTES = 0
+          found = places_fetch.fetch(None, "https://packed", lambda url, timeout=None: open("/packed/" + url.rsplit("/", 1)[1], "rb"))
+          first = places.search("bahnhof bern")["features"][0]["properties"]
+          assert found["fetched"] and first["name"] == "Bern" and first["osm_value"] == "station", (found, first)
+          print("Fetched and read by the image:", found["places"], "places")
+          '
+
       - name: Report
         if: always()
         run: |
           if [ -f places/.work/report.md ]; then cat places/.work/report.md >> "$GITHUB_STEP_SUMMARY"; cat places/.work/report.md; fi
+
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: places-index
+          path: places/.work/packed/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0 # already compressed
+
+  # The two files go to the release the servers ask (places_fetch.SOURCE):
+  # the index first, what describes it last, so a server that reads the new
+  # description finds the new index.
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the release and its files
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE: places-index
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: places-index
+          path: packed
+
+      - name: Publish to the release
+        run: |
+          if ! gh release view "$RELEASE" > /dev/null 2>&1; then
+            gh release create "$RELEASE" --target "$GITHUB_SHA" --latest=false --title "Place index" \
+              --notes "The index of named places the site reads (docs/place-search.md), rebuilt by the Places index workflow. Made from OpenStreetMap data, © OpenStreetMap contributors, and made available under the Open Database License (ODbL), https://opendatacommons.org/licenses/odbl/."
+          fi
+          gh release upload "$RELEASE" packed/*.db.zst --clobber
+          gh release upload "$RELEASE" packed/*.json --clobber
+          gh release view "$RELEASE" --json assets --jq '.assets[] | "\(.name)  \(.size) bytes"'
+
+  # The server fetches the published index at each deploy.
+  redeploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run deploy.yml --repo "${{ github.repository }}" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

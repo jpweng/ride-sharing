@@ -76,6 +76,8 @@ API_ROUTES = {
     ("post", "/api/payouts/onboard"),
     ("post", "/api/payouts/refresh"),
     ("post", "/api/payouts/dashboard"),
+    ("get", "/api/places"),
+    ("get", "/api/places/at"),
 }
 
 
