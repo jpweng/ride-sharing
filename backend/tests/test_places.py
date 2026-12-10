@@ -44,7 +44,9 @@ LINES = [
     place("Bern Bahnhof Parking", "amenity", "parking", 7.4380, 46.9480),
     place("Zürich Hauptbahnhof", "railway", "station", 8.5403, 47.3782, importance=0.46, city="Zürich",
           names={"alt_name": "Zürich HB", "name:fr": "Zurich Gare Centrale"}),
+    # A main station the data gives no importance, and a better known one of the same town.
     place("Lausanne", "railway", "station", 6.6291, 46.5168, city="Lausanne"),
+    place("Lausanne-Flon", "railway", "halt", 6.6305, 46.5207, importance=0.38, city="Lausanne"),
     place("Gare de triage", "railway", "yard", 6.5300, 46.5300, city="Denges"),
     # Hotels of Bern: one with the town in its name, a better known one without.
     place("Hotel Bern", "tourism", "hotel", 7.4460, 46.9490, importance=0.17, street="Zeughausgasse", postcode="3011"),
@@ -65,6 +67,7 @@ LINES = [
     # Not places to meet at: a street, a town, a hiking signpost.
     place("Kunsthausweg", "highway", "residential", 8.0440, 47.3890, city="Aarau"),
     place("Bern", "place", "city", 7.4474, 46.9480, importance=0.7),
+    place("Lausanne", "place", "city", 6.6328, 46.5218, importance=0.69, city=None),
     place("Kunsthaus", "information", "guidepost", 8.5480, 47.3700, city="Zürich"),
     # A stop: on the map only.
     place("Zytglogge", "highway", "bus_stop", 7.4478, 46.9480),
@@ -96,7 +99,7 @@ def found(text, **more):
 # What goes into the index
 # ---------------------------------------------------------------------
 def test_build_keeps_places_to_meet_at_and_addresses(index):
-    assert index == {"places": 15, "searchable": 13, "addresses": 3, "data_timestamp": "2026-12-06T00:02:28.000+00:00"}
+    assert index == {"places": 16, "searchable": 14, "addresses": 3, "data_timestamp": "2026-12-06T00:02:28.000+00:00"}
     assert places.available()
     known = places.info()
     assert known["schema"] == str(places.SCHEMA_VERSION) and json.loads(known["bbox"]) == list(places.BBOX)
@@ -108,6 +111,18 @@ def test_places_are_numbered_from_the_most_important_down(index, tmp_path):
     # A station counts for more than what the data says of it.
     assert rows[0][:2] == ("Zürich Hauptbahnhof", "Zürich") and rows[0][2] == pytest.approx(0.46 + places.TYPE_BONUS[("railway", "station")])
     assert rows[1][:2] == ("Bern", "Bern")
+
+
+def test_a_main_station_the_data_knows_nothing_of_is_known_as_its_town_is(index, tmp_path):
+    # Lausanne's station has no importance in the data, Lausanne-Flon has: the
+    # station named as its town gets a share of the town's, read after it.
+    rows = dict(sqlite3.connect(tmp_path / "places.db").execute("SELECT name, importance FROM place WHERE osm_value IN ('station', 'halt')"))
+    assert rows["Lausanne"] == pytest.approx(0.0001 + places.TYPE_BONUS[("railway", "station")] + places.MAIN_STATION_SHARE * 0.69)
+    assert found("lausanne")[:2] == ["Lausanne, Lausanne", "Lausanne-Flon, Lausanne"]
+    assert found("gare de lau") == ["Lausanne, Lausanne", "Lausanne-Flon, Lausanne"]
+    # One with an importance keeps it, and so does a station of another name.
+    assert rows["Bern"] == pytest.approx(0.43 + places.TYPE_BONUS[("railway", "station")])
+    assert rows["Lausanne-Flon"] == pytest.approx(0.38 + places.TYPE_BONUS[("railway", "halt")])
 
 
 def test_build_replaces_an_index(tmp_path):
@@ -136,7 +151,7 @@ def test_a_line_written_another_way_is_read_all_the_same(tmp_path):
 def test_several_files_one_after_the_other(tmp_path):
     later = HEADER.replace("2026-12-06", "2026-12-07")
     built = places.build([*LINES, later, COUNTRIES, place("Seehotel", "tourism", "hotel", 9.69, 47.50, country="at")], str(tmp_path / "places.db"))
-    assert built["places"] == 16 and built["data_timestamp"].startswith("2026-12-07")
+    assert built["places"] == 17 and built["data_timestamp"].startswith("2026-12-07")
 
 
 # ---------------------------------------------------------------------
@@ -161,13 +176,12 @@ def test_a_place_is_found_by_its_kind_in_the_sites_languages(index):
     # The station named "Bern", before the car park that has both words in
     # its name; last, a hotel of Bern on Bahnhofplatz.
     assert found("bahnhof bern") == ["Bern, Bern", "Bern Bahnhof Parking, Bern", "Schweizerhof, Bern"]
-    assert found("stazione losanna") == [] and found("gare lausanne") == ["Lausanne, Lausanne"]
+    assert found("stazione losanna") == [] and found("gare lausanne") == ["Lausanne, Lausanne", "Lausanne-Flon, Lausanne"]
     assert found("albergo") == ["Schweizerhof, Bern", "Hotel Bern, Bern", "Hotel Bernerhof, Grindelwald"]
 
 
 def test_small_words_are_left_out_unless_being_typed(index):
-    assert found("gare de lausanne") == ["Lausanne, Lausanne"]
-    assert found("gare d'lausanne") == ["Lausanne, Lausanne"]
+    assert found("gare de lausanne") == found("gare d'lausanne") == ["Lausanne, Lausanne", "Lausanne-Flon, Lausanne"]
     assert places.typed_words("Restaurant zur Post") == ["restaurant", "post"]
     assert places.typed_words("kunsthaus zur") == ["kunsthaus", "zur"]  # on the way to "zürich"
     assert places.typed_words("a") == [] and places.typed_words(" ' \" * ") == []
@@ -306,7 +320,7 @@ def test_the_command_line_builds_and_asks(tmp_path, capsys):
     data, path = tmp_path / "places.jsonl", str(tmp_path / "places.db")
     data.write_text("".join(LINES), encoding="utf-8")
     assert places.main(["build", path, str(data)]) == 0
-    assert json.loads(capsys.readouterr().out)["places"] == 15
+    assert json.loads(capsys.readouterr().out)["places"] == 16
     assert places.main(["search", path, "kunsthaus", "zur"]) == 0
     assert capsys.readouterr().out == "Kunsthaus, Heimplatz, Zürich, CH, tourism=museum\n"
     assert places.main(["at", path, "46.9480", "7.4474", "15"]) == 0

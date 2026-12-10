@@ -82,6 +82,15 @@ TYPE_BONUS = {
     ("amenity", "ferry_terminal"): 0.05,
 }
 
+# The data gives some main stations no importance at all (Lausanne,
+# Schaffhausen, Biel/Bienne in December 2026), and "lausanne" then finds
+# Lausanne-Flon first. A station that bears its town's name and has none gets
+# this share of the town's: what such stations have where the data says both
+# (half of them between 0.33 and 0.77 of the town's, 0.55 in the middle).
+MAIN_STATION_SHARE = 0.55
+NO_IMPORTANCE = 0.01
+TOWNS = frozenset({"city", "town", "village", "municipality"})
+
 # Words a kind of place is also found by, in the site's languages
 # ("bahnhof aarau", "ospedale lugano"): by OpenStreetMap's value. Single
 # words that mean nothing else.
@@ -288,6 +297,8 @@ def build(lines: Iterable[str], path: str, bbox=BBOX) -> dict:
     """)
     info: dict = {}
     places, addresses = [], []
+    towns: dict = {}  # (name, country) -> importance
+    main_stations: list = []  # the ones the data gives no importance
 
     def flush():
         conn.executemany("INSERT INTO found_place VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", places)
@@ -305,14 +316,23 @@ def build(lines: Iterable[str], path: str, bbox=BBOX) -> dict:
         housenumber, postcode = _first(found.get("housenumber")), _first(found.get("postcode"))
         country = (found.get("country_code") or "").upper()
         searchable = key not in SKIPPED_KEYS and (key != "railway" or value in RAILWAY_VALUES)
+        if key == "place" and value in TOWNS and name:
+            towns[(name, country)] = max(towns.get((name, country), 0.0), float(found.get("importance") or 0.0))
         if name and (searchable or (key, value) in STOPS):
             importance = float(found.get("importance") or 0.0) + TYPE_BONUS.get((key, value), 0.0)
-            places.append((importance, int(searchable), lat, lon, name, city, street, housenumber, postcode,
-                           country, key, value, *_words(found, names, address)))
+            row = (importance, int(searchable), lat, lon, name, city, street, housenumber, postcode,
+                   country, key, value, *_words(found, names, address))
+            if (key, value) == ("railway", "station") and name == city and float(found.get("importance") or 0.0) < NO_IMPORTANCE:
+                main_stations.append(row)  # until every town has been read
+            else:
+                places.append(row)
         elif street and housenumber:
             addresses.append((_cell(lat, lon), round(lat * 1e6), round(lon * 1e6), street, postcode, city, country, housenumber))
         if len(places) + len(addresses) >= 50_000:
             flush()
+    for importance, *row in main_stations:
+        name, country = row[3], row[8]
+        places.append((importance + MAIN_STATION_SHARE * towns.get((name, country), 0.0), *row))
     flush()
 
     conn.executescript(_SCHEMA)

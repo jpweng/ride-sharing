@@ -19,8 +19,9 @@ and the routing server, so Photon means a larger server (`t4g.medium`), at about
 At the current stage the site favours a simple, low-cost setup over a mature and more expensive
 one. So:
 
-- **Now:** this index. One SQLite file of about 140 MB for Switzerland and Liechtenstein, read by
-  the app in a few milliseconds with a few MB of memory, on the server the site has.
+- **Now:** this index. One SQLite file of about 250 MB (Switzerland and Liechtenstein whole, and
+  the strip of their neighbours the pages search), read by the app in a few milliseconds with a few
+  MB of memory, on the server the site has.
 - **For proper production use:** Photon itself, on a `t4g.medium` server. What was measured and
   built for it is kept in [issue #125](https://github.com/jpweng/ride-sharing/issues/125): the
   image's build and measurement scripts (#123) and the Terraform change (#124, never applied).
@@ -81,6 +82,11 @@ stations and airports (`TYPE_BONUS`), plus up to 0.1 for being near the point th
 before the main station. Several objects of the same name in the same town (a station, its
 building, its stops) are one line.
 
+The data gives some main stations no importance at all (Lausanne, Schaffhausen and Biel/Bienne in
+December 2026), and "lausanne" then found Lausanne-Flon first. A station that bears its town's name
+and has no importance gets 0.55 of its town's (`MAIN_STATION_SHARE`): what such stations have where
+the data says both.
+
 The places are numbered from the most important down, and a search reads its matches in that
 order, 200 at most (`CANDIDATES`), plus 100 around the map's point when there were more. So a word
 that matches thousands of places ("restaurant") costs no more than a rare one.
@@ -107,6 +113,21 @@ Both answers are Photon's GeoJSON (`{"features": [{"geometry": {"coordinates": [
 - [.github/workflows/places-index.yml](../.github/workflows/places-index.yml) runs both on pull
   requests that change any of this, and by hand (*Places index* → *Run workflow*); the tables are in
   the run's summary. Nothing is published or deployed yet.
+
+The run of 10 December 2026, on GitHub's arm64 runner:
+
+| | |
+|---|---|
+| Data read | 4.9 GB compressed, five files |
+| Places | 517,898, of which 447,449 a search finds |
+| Addresses | 3,297,637 |
+| Index | 248 MB (76 MB compressed with `zstd -19`) |
+| Build | 25 minutes, downloads included; 78 MB of memory at most |
+| A search, a letter at a time (224 asked) | 2.0 ms on average, 5.6 ms for 95%, 11.9 ms at most |
+| What is at a point (54 asked) | 2.9 ms on average, 8.5 ms for 95%, 10.7 ms at most |
+
+Across the border it finds what it should: "konstanz bahnhof", "gare d'annemasse", "como san
+giovanni", "bregenz bahnhof", "lörrach" and "saint-louis gare" each give that town's station first.
 
 By hand, from a data file already downloaded:
 
