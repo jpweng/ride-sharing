@@ -13,6 +13,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pytest
 from browser_helpers import open_ride_page
@@ -82,7 +83,8 @@ def test_the_place_clicked_on_the_map_is_named_by_the_site_itself(page, context,
     assert len(lookups) == 1 and re.search(r"/api/places/at\?lat=46\.94\d+&lon=7\.44\d+&radius=40&lang=en$", lookups[0])
     # No other service was asked about the point: the only other requests
     # that left the page are the map's images.
-    assert nominatim.asked == [] and all("tile.openstreetmap.org/" in url for url in context.refused)
+    hosts = {urlparse(url).hostname for url in context.refused}
+    assert nominatim.asked == [] and all(re.fullmatch(r"([abc]\.)?tile\.openstreetmap\.org", host) for host in hosts)
 
 
 def test_without_an_index_the_fields_still_find_towns_and_addresses(page, context):
