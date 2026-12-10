@@ -1,0 +1,45 @@
+name: Places data
+
+# Builds the place search image (Photon + the places of Switzerland and
+# Liechtenstein, see places/) on a native arm64 runner, like the server's,
+# and measures it: memory, start-up time, latency of the site's requests.
+# On pull requests that change places/, and by hand. Nothing is pushed or
+# deployed: no server runs this image.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [places/**, .github/workflows/places-data.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: places-data-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm # 4 CPUs, 16 GB RAM
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the place search image
+        id: build
+        run: |
+          IMAGE=$(places/build.sh ride-sharing-places)
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Measure it
+        run: places/measure.sh "${{ steps.build.outputs.image }}"
+
+      - name: Report
+        if: always()
+        run: |
+          if [ -f places/.work/report.md ]; then cat places/.work/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Image size, compressed as pushed
+        run: |
+          echo "Compressed: $(docker save "${{ steps.build.outputs.image }}" | gzip -1 | wc -c | awk '{printf "%d MB", $1 / 1048576}')" \
+            | tee -a "$GITHUB_STEP_SUMMARY"

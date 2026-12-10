@@ -30,6 +30,8 @@ signing-key-info.txt
 # Routing data build (routing/build.sh)
 routing/.work/
 loadtest/.work/
+# Place search data build (places/build.sh)
+places/.work/
 
 # iOS app (mobile/ios/): the Xcode project is generated from project.yml,
 # and signing files must never be committed.
