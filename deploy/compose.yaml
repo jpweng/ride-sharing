@@ -145,6 +145,10 @@ services:
       # every five minutes, and the failures logged (backend/upstream.py):
       # "on" (default when empty) or "off".
       UPSTREAM_CHECKS: ${UPSTREAM_CHECKS:-on}
+      # The index of named places (backend/places.py), on the data volume:
+      # deploy.sh fetches the published one there (backend/places_fetch.py).
+      # Without the file: no named places.
+      PLACES_DB: /data/places.db
     volumes:
       - type: bind
         source: /data/app

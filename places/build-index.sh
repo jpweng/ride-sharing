@@ -59,7 +59,7 @@ END=$(date +%s)
   echo
   echo "Holds: \`$COUNTS\`"
   echo
-  echo "Index: $(du -m "$INDEX" | cut -f1) MB, $(zstd -19 -T0 -c "$INDEX" | wc -c | awk '{printf "%d", $1 / 1048576}') MB compressed (zstd -19)."
+  echo "Index: $(du -m "$INDEX" | cut -f1) MB."
   echo "Built in $((END - START)) s, downloads included; the builder's peak memory: $(( $(cat "$WORK_DIR/peak_kb") / 1024 )) MB."
 } > "$REPORT"
 cat "$REPORT" >&2
