@@ -1,0 +1,36 @@
+name: Places index
+
+# Builds the index of named places (backend/places.py, see places/ and
+# docs/place-search.md) from OpenStreetMap's places, and measures it: its
+# size, the time the pages' questions take, what a few of them find. On pull
+# requests that change it, and by hand. Nothing is published or deployed.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [backend/places.py, places/**, .github/workflows/places-index.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: places-index-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm # like the server
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the index
+        run: places/build-index.sh places/.work/places.db
+
+      - name: Measure it
+        run: python3 places/measure-index.py places/.work/places.db >> places/.work/report.md
+
+      - name: Report
+        if: always()
+        run: |
+          if [ -f places/.work/report.md ]; then cat places/.work/report.md >> "$GITHUB_STEP_SUMMARY"; cat places/.work/report.md; fi
