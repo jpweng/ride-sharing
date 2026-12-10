@@ -585,6 +585,11 @@ def _lines(paths: list[str]) -> Iterator[str]:
                 yield from f
 
 
+# What the command line shows of a place found: its public address in
+# OpenStreetMap.
+_SHOWN = ("name", "street", "housenumber", "postcode", "city", "countrycode")
+
+
 def main(argv: list[str]) -> int:
     if len(argv) >= 2 and argv[0] == "build":
         print(json.dumps(build(_lines(argv[2:]), argv[1])))
@@ -594,8 +599,8 @@ def main(argv: list[str]) -> int:
         answer = search(" ".join(argv[2:])) if argv[0] == "search" else at(float(argv[2]), float(argv[3]), float(argv[4]) if len(argv) > 4 else 100.0)
         for feature in answer["features"]:
             p = feature["properties"]
-            print(", ".join(str(v) for v in (p.get("name"), p.get("street"), p.get("housenumber"), p.get("postcode"), p.get("city"),
-                                             p.get("countrycode"), f"{p['osm_key']}={p['osm_value']}") if v))
+            shown = [str(p[field]) for field in _SHOWN if p.get(field)]
+            print(", ".join([*shown, f"{p['osm_key']}={p['osm_value']}"]))
         return 0
     print("usage: places.py build <index> [data files...] | search <index> <words...> | at <index> <lat> <lon> [metres]", file=sys.stderr)
     return 2
