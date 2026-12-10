@@ -25,7 +25,8 @@ def place(name, key, value, lon, lat, importance=0.0001, city="Bern", country="c
         content["housenumber"] = housenumber
     if "postcode" in address:
         content["postcode"] = content["address"].pop("postcode")
-    return '{"type":"Place","content":[' + json.dumps(content, ensure_ascii=False) + "]}\n"
+    # As the data files write them: every line but the first after a space.
+    return ' {"type":"Place","content":[' + json.dumps(content, ensure_ascii=False, separators=(",", ":")) + "]}\n"
 
 
 HEADER = json.dumps({"type": "NominatimDumpFile", "content": {"version": "0.1.0", "generator": "photon", "data_timestamp": "2026-12-06T00:02:28.000+00:00"}}) + "\n"
@@ -118,6 +119,18 @@ def test_build_replaces_an_index(tmp_path):
 def test_a_file_of_another_country_gives_what_is_inside_the_box(tmp_path):
     lines = [HEADER, COUNTRIES, *(place(f"Gasthaus {n}", "amenity", "restaurant", 9.17 + n, 47.66, country="de") for n in range(4))]
     assert places.build(lines, str(tmp_path / "places.db"))["places"] == 2  # 9.17 and 10.17; the box ends at 10.6
+
+
+def test_a_line_written_another_way_is_read_all_the_same(tmp_path):
+    # The data files write "centroid":[x,y], which tells a line outside the
+    # box without reading it. Spaces, or one object a line without the list.
+    inside, outside = place("Konzil", "amenity", "restaurant", 9.1760, 47.6600), place("Konzil", "amenity", "restaurant", 13.37, 52.51)
+    spaced = [line.strip().replace('"centroid":[', '"centroid": [ ').replace('{"type":"Place"', '{ "type": "Place"') + "\n" for line in (inside, outside)]
+    alone = [line.replace('"content":[{', '"content":{').replace("}]}", "}}") for line in (inside, outside)]
+    assert places.build([HEADER, *spaced], str(tmp_path / "spaced.db"))["places"] == 1
+    assert places.build([HEADER, *alone], str(tmp_path / "alone.db"))["places"] == 1
+    assert places._may_be_inside(inside, places.BBOX) and not places._may_be_inside(outside, places.BBOX)
+    assert places._may_be_inside(spaced[1], places.BBOX)  # not told: read, then left out
 
 
 def test_several_files_one_after_the_other(tmp_path):

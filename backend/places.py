@@ -142,7 +142,7 @@ def _cell(lat: float, lon: float) -> int:
 # ---------------------------------------------------------------------
 # Building the index
 # ---------------------------------------------------------------------
-_CENTROID = re.compile(r'"centroid":\s*\[\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*\]')
+_CENTROID = '"centroid":['  # as the data files write it
 
 _SCHEMA = """
 CREATE TABLE place (
@@ -200,12 +200,30 @@ def _in(bbox, lon: float, lat: float) -> bool:
     return bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3]
 
 
+def _may_be_inside(line: str, bbox) -> bool:
+    """Whether a line has a place inside `bbox`, from its coordinates alone,
+    without reading the rest of it: most lines of a neighbouring country's
+    file are outside, and reading them all would take an hour. A line that
+    isn't written as expected is read."""
+    start = line.find(_CENTROID)
+    if start < 0:
+        return '"centroid"' in line
+    while start >= 0:
+        end = line.find("]", start)
+        try:
+            lon, lat = line[start + len(_CENTROID):end].split(",")
+            if _in(bbox, float(lon), float(lat)):
+                return True
+        except ValueError:
+            return True
+        start = line.find(_CENTROID, end)
+    return False
+
+
 def _objects(lines: Iterable[str], bbox, info: dict) -> Iterator[dict]:
-    """The places of a data file that are inside `bbox`. A line outside it
-    is told by its coordinates, without reading the rest: most of a
-    neighbouring country's file."""
+    """The places of a data file that are inside `bbox`."""
     for line in lines:
-        if not line.startswith('{"type":"Place"'):
+        if '"Place"' not in line[:24]:  # {"type":"Place", ...: nearly every line, some after a space
             line = line.strip()
             if not line:
                 continue
@@ -221,7 +239,7 @@ def _objects(lines: Iterable[str], bbox, info: dict) -> Iterator[dict]:
                 continue
             if head.get("type") != "Place":
                 continue
-        elif not any(_in(bbox, float(m[1]), float(m[2])) for m in _CENTROID.finditer(line)):
+        elif not _may_be_inside(line, bbox):
             continue
         else:
             head = json.loads(line)
