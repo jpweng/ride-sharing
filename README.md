@@ -119,6 +119,8 @@ Add a dependency with `uv add <pkg>` (or `uv add --dev <pkg>` for dev-only tools
 - [Deploying to AWS](docs/deploying-to-aws.md): the server, Terraform, CI deploys, domain, emails,
   operations
 - [Routing](docs/routing.md): our own OSRM server and its monthly data
+- [Place search](docs/place-search.md): our own index of named places, not used by the pages yet; why
+  not Photon for now
 - [Outside services](docs/outside-services.md): the services the site depends on, how a failure of
   one is logged, and the checks that ask them every five minutes
 - [Manual test procedure](docs/manual-test.md): every feature tested by hand, step by step, with
@@ -209,9 +211,11 @@ infra/            Terraform for AWS (VPC, EC2 server, EBS data volume + snapshot
   bootstrap/      one-time S3 bucket for Terraform state
 deploy/           what runs on the server: compose.yaml, deploy.sh, caddy/ (proxy image)
 routing/          OSRM image with Switzerland's car routes: build.sh, measure.sh, Dockerfile
+places/           the index of named places (backend/places.py): build-index.sh, measure-index.py
 loadtest/         event-evening load test (Locust) against a local instance, upstream stand-ins
 docs/             documentation by topic (listed above) and design documents
 Dockerfile        app image (uvicorn, non-root, DB on /data)
 .github/workflows/deploy.yml   test → build arm64 images → push → deploy via SSM on push to main
 .github/workflows/routing-data.yml   monthly: build + measure the routing image → ECR → deploy
+.github/workflows/places-index.yml   on pull requests: build + measure the index of named places
 ```
