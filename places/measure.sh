@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Measures a place search image built by places/build.sh: start-up time,
 # memory, and latency of the requests the site's pages make, with several
-# sizes of Java heap, each in a container limited to about twice that (the
-# index is read through the page cache, outside the heap).
+# sizes of Java heap in containers of several sizes: what the limit leaves
+# beyond Java's own memory is the page cache the index is read through.
+# The machine's page cache is emptied before each start (it needs sudo), so
+# that the first round reads the index from the disk, as after a restart of
+# the server, and what is read counts as the container's.
 #
 #   places/measure.sh <image>   (appends Markdown tables to $REPORT)
 #
@@ -82,10 +85,16 @@ summary() {
     }'
 }
 
+drop_page_cache() {
+  sync
+  sudo -n sh -c 'echo 3 > /proc/sys/vm/drop_caches' 2> /dev/null || echo "The page cache wasn't emptied: the first round isn't a cold one" >&2
+}
+
 # run <label> <heap> <the container's memory limit>
 run() {
   local label=$1 heap=$2 limit=$3
   docker rm -f "$NAME" > /dev/null 2>&1 || true
+  drop_page_cache
   local start ready
   start=$(date +%s%N)
   docker run -d --name "$NAME" -p "$PORT:2322" --memory "$limit" --memory-swap "$limit" \
@@ -120,10 +129,11 @@ run() {
 } >> "$REPORT"
 
 run "128 MB, 384 MB" 128m 384m
+run "128 MB, 512 MB" 128m 512m
 run "256 MB, 512 MB" 256m 512m
-run "384 MB, 768 MB" 384m 768m
+run "256 MB, 768 MB" 256m 768m
 run "512 MB, 1 GB" 512m 1g
-run "1 GB, 2 GB" 1g 2g
+run "512 MB, 1536 MB" 512m 1536m
 
 # What a few searches find, to read: the first three places of each, as the
 # site would list them. The last ones are across the border, which the data
