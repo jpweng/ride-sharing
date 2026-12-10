@@ -83,6 +83,10 @@ read -r RSS_MB PEAK_MB <<< "$OUT"
 echo "| photon import | $((END - START)) s | $RSS_MB MB | $PEAK_MB MB |" >> "$REPORT"
 rm "$WORK_DIR/dump.jsonl"
 [ -d "$CONTEXT/photon_data" ] || { echo "The import left no database in $CONTEXT" >&2; exit 1; }
+# The import's lock files: the server makes its own. Kept in the image,
+# they are files of a read-only layer, which the server can't lock (Lucene:
+# "Underlying file changed by an external force").
+find "$CONTEXT/photon_data" -name '*.lock' -print -delete >&2
 
 TAG="$DATA_DATE-$PHOTON_VERSION"
 IMAGE="$IMAGE_NAME:$TAG"
