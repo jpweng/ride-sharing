@@ -114,7 +114,10 @@ def fetch(path: str | None = None, source: str | None = None, opener=None) -> di
     """The published index at `path` (the app's, by default). Returns what is
     published, and under "fetched" whether it was downloaded: not when it is
     the one already here. Raises NotFetched, the index here untouched."""
-    from compression import zstd  # Python 3.14, the app's
+    try:
+        from compression import zstd  # Python 3.14, the app's
+    except ImportError as error:
+        raise NotFetched(f"this Python can't unpack the index ({error})") from error
 
     path = path or places.db_path()
     source, opener = source or SOURCE, opener or urllib.request.urlopen

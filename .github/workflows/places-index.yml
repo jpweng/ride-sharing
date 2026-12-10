@@ -48,6 +48,24 @@ jobs:
           places/pack-index.sh places/.work/places.db places/.work/packed >> places/.work/report.md
           cat places/.work/packed/*.json
 
+      # What the server will do with it, with the app's image: the fetch
+      # itself (backend/places_fetch.py), the files read from the folder in
+      # place of the release, then a search. Nothing is published that the
+      # image can't unpack and read.
+      - name: Fetch it with the app's image
+        run: |
+          docker build -q -t places-app .
+          docker run --rm -v "$PWD/places/.work/packed:/packed:ro" -e PLACES_DB=/tmp/places.db places-app python -c '
+          import sys
+          sys.path.insert(0, "backend")
+          import places, places_fetch
+          places_fetch.SPARE_BYTES = 0
+          found = places_fetch.fetch(None, "https://packed", lambda url, timeout=None: open("/packed/" + url.rsplit("/", 1)[1], "rb"))
+          first = places.search("bahnhof bern")["features"][0]["properties"]
+          assert found["fetched"] and first["name"] == "Bern" and first["osm_value"] == "station", (found, first)
+          print("Fetched and read by the image:", found["places"], "places")
+          '
+
       - name: Report
         if: always()
         run: |
