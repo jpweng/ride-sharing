@@ -128,6 +128,10 @@ no such settlement.
 
 ## Named places (hotels, shops, stations…): Photon
 
+*Since December 2026 the named places come from the site's own index of the same OpenStreetMap
+data, not from Photon's public server: see "Our own index" at the end of this section and
+[docs/place-search.md](docs/place-search.md). What follows is how the choice was made.*
+
 geo.admin.ch has addresses and place names but no businesses, so "Astra Hotel Vevey" couldn't be found.
 Named places now also come from [Photon](https://photon.komoot.io), komoot's search on OpenStreetMap
 data, called from the browser in parallel with geo.admin.ch.
@@ -195,6 +199,20 @@ card on the map said "Loading…" for as long. Each of the click's two lookups (
 Nominatim for the town) is now given up on after 3 s (`PICK_LOOKUP_LIMIT_MS`): the card proposes
 the town in place of the place, or the point's coordinates
 (`backend/tests/browser/test_browser_map_pick.py`).
+
+### Our own index (December 2026)
+
+From 8 December 2026 Photon's public server answered in 13 to 45 seconds for hours on most days,
+and its usage policy now reserves it for occasional searches. Both of the pages' questions (the
+named places typed in a field, what is at a point clicked on the map) now go to the site itself:
+`GET /api/places` and `GET /api/places/at`, answered from a small index of OpenStreetMap's places
+that the app reads ([docs/place-search.md](docs/place-search.md)). They answer in a few
+milliseconds, in the shape of Photon's answers, so the list and the card are built as before. The
+time limits above stay: the site's own server can be slow or unreachable too.
+
+Given up against Photon: typing mistakes aren't tolerated, the ranking is simpler, and a place is
+shown under its own name only. For proper production use the path is Photon itself on a larger
+server, recorded in [issue #125](https://github.com/jpweng/ride-sharing/issues/125).
 
 ### The best matches first
 

@@ -6,6 +6,7 @@ its address, and Enter chooses the place that is named.
 import json
 
 from browser_helpers import Search, open_ride_page
+from test_browser_place_search import PLACES_SEARCH
 
 PLACES = {
     "St. Gallen": [
@@ -21,7 +22,8 @@ PLACES = {
 
 def _place_search(page):
     """The two place searches the fields ask, answered here: named places
-    from Photon, nothing from geo.admin.ch."""
+    from the site's index (shaped like Photon's answers), nothing from
+    geo.admin.ch."""
     def photon(route):
         query = route.request.url.split("q=")[1].split("&")[0].replace("%20", " ").replace("%C3%BC", "ü")
         features = [
@@ -32,7 +34,7 @@ def _place_search(page):
         ]
         route.fulfill(content_type="application/json", body=json.dumps({"features": features}))
 
-    page.route("https://photon.komoot.io/api/**", photon)
+    page.route(PLACES_SEARCH, photon)
     page.route("https://api3.geo.admin.ch/**", lambda route: route.fulfill(content_type="application/json", body='{"results": []}'))
 
 

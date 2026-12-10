@@ -5,7 +5,7 @@ When one of them fails, a line goes to the log, which the server sends to
 CloudWatch Logs (deploy/compose.yaml):
 
     upstream_failure service=transport_opendata source=traffic status=503
-    upstream_failure service=photon source=check error=timeout
+    upstream_failure service=geoadmin source=check error=timeout
 
 Two things write these lines:
 
@@ -48,7 +48,6 @@ logger = logging.getLogger("uvicorn.error")
 TRANSIT = "transport_opendata"  # transport.opendata.ch: stops and connections
 OJP = "ojp"  # opentransportdata.swiss: ticket prices
 GEOADMIN = "geoadmin"  # geo.admin.ch: address search, from the browser
-PHOTON = "photon"  # photon.komoot.io: place search, from the browser
 NOMINATIM = "nominatim"  # nominatim.openstreetmap.org: the town clicked on the map, from the browser
 OSM_TILES = "osm_tiles"  # tile.openstreetmap.org: the map's images, from the browser
 UNPKG = "unpkg"  # unpkg.com: the map library, from the browser
@@ -57,6 +56,7 @@ APPLE = "apple_sign_in"
 SES = "ses"  # Amazon SES: emails
 S3 = "s3"  # Amazon S3: profile photos
 OSRM = "osrm"  # our own routing server (deploy/compose.yaml)
+PLACES = "places"  # our own index of named places (places.py), fetched at each deploy
 
 SWITCH_ENV = "UPSTREAM_CHECKS"
 CHECK_INTERVAL_S = 300
@@ -65,7 +65,6 @@ LOG_EVERY_S = 60.0
 
 # A check's question for the services the server never asks otherwise.
 GEOADMIN_URL = "https://api3.geo.admin.ch/rest/services/api/SearchServer"
-PHOTON_URL = "https://photon.komoot.io/api/"
 NOMINATIM_STATUS_URL = "https://nominatim.openstreetmap.org/status"
 OSM_TILE_URL = "https://tile.openstreetmap.org/0/0/0.png"
 LEAFLET_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"  # as in frontend/index.html
@@ -224,10 +223,6 @@ def _check_geoadmin() -> None:
     _expect(_fetch(GEOADMIN_URL, params).json().get("results"))
 
 
-def _check_photon() -> None:
-    _expect(_fetch(PHOTON_URL, {"q": "Bern", "limit": 1}).json().get("features"))
-
-
 def _check_sign_in(provider: str) -> Callable[[], None]:
     def check() -> None:
         import social
@@ -242,6 +237,15 @@ def _check_osrm() -> None:
 
     answer = _fetch(f"{matching.OSRM_URL}/route/v1/driving/{OSRM_CHECK_ROUTE}", {"overview": "false"}).json()
     _expect(answer.get("code") == "Ok")
+
+
+def _check_places() -> None:
+    # Not an outside service, but one the site can be without: the index is
+    # a file a deploy fetches (places_fetch.py), and the pages then show no
+    # named places without saying why.
+    import places
+
+    _expect(places.available() and places.search("bahnhof bern", limit=1)["features"])
 
 
 def _has_fare_key() -> bool:
@@ -272,13 +276,13 @@ CHECKS = [
     # (fares.py): two requests an hour here.
     Check(OJP, _check_ojp, _has_fare_key, every=3600 // CHECK_INTERVAL_S),
     Check(GEOADMIN, _check_geoadmin),
-    Check(PHOTON, _check_photon),
     Check(NOMINATIM, _reachable(NOMINATIM_STATUS_URL)),
     Check(OSM_TILES, _reachable(OSM_TILE_URL)),
     Check(UNPKG, _reachable(LEAFLET_URL, method="HEAD")),
     Check(GOOGLE, _check_sign_in("google"), _offers("google")),
     Check(APPLE, _check_sign_in("apple"), _offers("apple")),
     Check(OSRM, _check_osrm),
+    Check(PLACES, _check_places),
 ]
 
 

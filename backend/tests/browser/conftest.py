@@ -41,7 +41,16 @@ def _free_port() -> int:
 
 
 @pytest.fixture(scope="session")
-def server(tmp_path_factory):
+def places_db(tmp_path_factory):
+    """Where the tests' server reads its index of named places
+    (docs/place-search.md). There is none: a test answers the pages'
+    questions about places itself (page.route), or puts an index there for
+    its own time (test_browser_own_places.py)."""
+    return tmp_path_factory.mktemp("browser-places") / "places.db"
+
+
+@pytest.fixture(scope="session")
+def server(tmp_path_factory, places_db):
     """The site on http://127.0.0.1:<a free port>, on an empty database,
     without demo drives. Its address."""
     folder = tmp_path_factory.mktemp("browser-server")
@@ -51,6 +60,7 @@ def server(tmp_path_factory):
         "DEMO_DRIVES": "off",
         "OSRM_URL": NOWHERE,
         "TRANSPORT_API_URL": NOWHERE,
+        "PLACES_DB": str(places_db),
     }
     for name in ("OJP_API_KEY", "OJP_FARE_API_KEY", "EMAIL_BACKEND", "PUBLIC_BASE_URL"):
         env.pop(name, None)

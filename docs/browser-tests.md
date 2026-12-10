@@ -79,7 +79,8 @@ and back.
   for a length of time, except to let a moment pass in which nothing must happen.
 - Check that the test fails without the change it is for.
 - A place search is answered by the test too (`test_browser_place_fields.py`): the fields ask
-  photon.komoot.io and geo.admin.ch, which a test never reaches. `Source` in
+  geo.admin.ch, which a test never reaches, and the site's own index of named places
+  (`/api/places`, [Place search](place-search.md)), which the tests' server doesn't have. `Source` in
   `test_browser_place_search.py` answers one of them late, never or with an error; it does the
   same for the lookups of a click on the map (`test_browser_map_pick.py`).
 

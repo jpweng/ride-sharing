@@ -114,17 +114,18 @@ document.querySelectorAll(".point-picker button[data-role]").forEach((btn) => {
 // click elsewhere proposes another. Zoomed out too far to tell places
 // apart, the click proposes the town.
 //
-// The places come from Photon's reverse search on OpenStreetMap data (free,
-// no key), like the places of the address fields (searchPhoton below).
+// The places come from the site's own index of OpenStreetMap's places
+// (docs/place-search.md), like the places of the address fields
+// (searchNamedPlaces below).
 // ---------------------------------------------------------------------
-const PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse";
+const PLACES_AT_URL = "/api/places/at";
 // From this zoom on, a click is precise enough to mean a place (a pixel is
 // then under about 20 m).
 const PICK_PLACE_ZOOM = 13;
 const PICK_OTHERS_SHOWN = 3;
-// What is at the point clicked comes from other people's servers (Photon
-// for the place, Nominatim for the town): one that is slow or down must not
-// leave the card on "Loading…". A lookup that hasn't answered by then
+// What is at the point clicked comes from two lookups (the site's index of
+// places for the place, Nominatim's server for the town): one that is slow
+// or down must not leave the card on "Loading…". A lookup that hasn't answered by then
 // counts as having found nothing: the card proposes the town, or the
 // point's coordinates.
 const PICK_LOOKUP_LIMIT_MS = 3000;
@@ -138,15 +139,15 @@ function metersPerPixel(lat) {
 // The places at and right next to a point of the map, the one meant first:
 // [{label, detail, lat, lon, kind}]. A named place within a finger's width
 // of the click is the one meant; otherwise the nearest address, then the
-// named places around. [] when nothing is known there (or Photon can't be
-// reached, or doesn't answer in time).
+// named places around. [] when nothing is known there (or the index can't
+// be asked, or doesn't answer in time).
 async function placesAt(lat, lon) {
   const mpp = metersPerPixel(lat);
   const reach = Math.min(300, Math.max(40, 40 * mpp)); // metres around the click
   const finger = Math.min(150, Math.max(15, 15 * mpp));
   try {
     const resp = await fetch(
-      `${PHOTON_REVERSE_URL}?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&limit=12&radius=${(reach / 1000).toFixed(3)}&lang=${photonLang()}`,
+      `${PLACES_AT_URL}?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&radius=${reach.toFixed(0)}&lang=${I18N.lang()}`,
       { signal: timeLimit(PICK_LOOKUP_LIMIT_MS) }
     );
     if (!resp.ok) throw new Error("place lookup failed");
@@ -159,8 +160,7 @@ async function placesAt(lat, lon) {
       const street = [p.street, p.housenumber].filter(Boolean).join(" ");
       const town = [p.postcode, p.city].filter(Boolean).join(" ");
       const place = { lat: flat, lon: flon, kind: "address", meters: map.distance([lat, lon], [flat, flon]) };
-      // A stop is a place to meet, though a "highway" for OpenStreetMap.
-      if (p.name && (!PHOTON_SKIPPED_KEYS.has(p.osm_key) || p.osm_value === "bus_stop")) {
+      if (p.name) {
         place.label = p.city && p.city !== p.name ? `${p.name}, ${p.city}` : p.name;
         // A railway station is named after its town: say which of the two it is.
         if (p.osm_key === "railway" && PICK_STATION_VALUES.has(p.osm_value)) place.label = t("map.station", { name: p.name });
@@ -352,7 +352,7 @@ function getPoint(role, nameInputId) {
 
 // ---------------------------------------------------------------------
 // Address autocomplete: Swiss addresses and places from geo.admin.ch,
-// named places (hotels, shops, stations...) from Photon
+// named places (hotels, shops, stations...) from the site's own index
 // See "address auto complete.md" for the option comparison behind this choice.
 // ---------------------------------------------------------------------
 const GEOADMIN_SEARCH_URL = "https://api3.geo.admin.ch/rest/services/api/SearchServer";
@@ -365,9 +365,9 @@ function debounce(fn, delayMs) {
   };
 }
 
-// The two place searches are other people's servers: one that is slow or
-// down must never hold the list back. A request that hasn't answered by
-// then counts as having found nothing.
+// The two place searches (geo.admin.ch's server, and the site's index of
+// named places): one that is slow or down must never hold the list back. A
+// request that hasn't answered by then counts as having found nothing.
 const PLACE_SEARCH_LIMIT_MS = 8000;
 
 function timeLimit(ms) {
@@ -460,26 +460,22 @@ function placeSuggestion(a, query) {
   return { label, detail: "", lat: a.lat, lon: a.lon, kind: municipality ? "place" : "address", municipality };
 }
 
-// Named places -- hotels, shops, stations, venues -- from Photon, komoot's
-// search on OpenStreetMap data (free, no key). geo.admin.ch has addresses
-// and place names but no businesses. See "address auto complete.md".
-const PHOTON_URL = "https://photon.komoot.io/api/";
-const PHOTON_BBOX = "5.8,45.7,10.6,47.9"; // Switzerland and a strip of its neighbours
-// Streets, addresses and towns come from geo.admin.ch; the rest is no
-// place to meet (bus platforms, fire alarms, forests...).
-const PHOTON_SKIPPED_KEYS = new Set([
-  "place", "highway", "boundary", "landuse", "natural", "waterway", "emergency", "power", "man_made",
-]);
+// Named places -- hotels, shops, stations, venues -- from the site's own
+// index of OpenStreetMap's places (GET /api/places, docs/place-search.md):
+// Switzerland and a strip of its neighbours. geo.admin.ch has addresses
+// and place names but no businesses. The index holds places to meet at
+// only: streets, addresses and towns come from geo.admin.ch. See "address
+// auto complete.md".
+const PLACES_URL = "/api/places";
+const PLACES_QUERY_MAX = 200; // what the API takes
 const MAX_POI_SUGGESTIONS = 4;
-// Photon answers in these languages only, and refuses the others (Italian).
-const photonLang = () => (["en", "de", "fr"].includes(I18N.lang()) ? I18N.lang() : "default");
 
-async function searchPhoton(query) {
+async function searchNamedPlaces(query) {
   try {
     // Places near where the map is looking first.
     const center = map.getCenter();
     const resp = await fetch(
-      `${PHOTON_URL}?q=${encodeURIComponent(query)}&limit=12&lang=${photonLang()}&bbox=${PHOTON_BBOX}&lat=${center.lat.toFixed(4)}&lon=${center.lng.toFixed(4)}`,
+      `${PLACES_URL}?q=${encodeURIComponent(query.slice(0, PLACES_QUERY_MAX))}&limit=12&lang=${I18N.lang()}&lat=${center.lat.toFixed(4)}&lon=${center.lng.toFixed(4)}`,
       { signal: timeLimit(PLACE_SEARCH_LIMIT_MS) }
     );
     if (!resp.ok) throw new Error("place search failed");
@@ -488,7 +484,7 @@ async function searchPhoton(query) {
     for (const f of data.features || []) {
       const p = f.properties || {};
       const [lon, lat] = f.geometry?.coordinates || [];
-      if (!p.name || PHOTON_SKIPPED_KEYS.has(p.osm_key) || typeof lat !== "number") continue;
+      if (!p.name || typeof lat !== "number") continue;
       const label = p.city && p.city !== p.name ? `${p.name}, ${p.city}` : p.name;
       if (pois.some((q) => q.label === label)) continue;
       const street = [p.street, p.housenumber].filter(Boolean).join(" ");
@@ -740,7 +736,7 @@ function setupAutocomplete(role) {
       geoAdmin = found;
       update();
     });
-    searchPhoton(query).then((found) => {
+    searchNamedPlaces(query).then((found) => {
       pois = found;
       update();
     });

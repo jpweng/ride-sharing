@@ -1,9 +1,11 @@
 """
 The list of places under From and To never depends on one of its two
-sources. The fields ask geo.admin.ch (towns, postcodes, addresses) and
-photon.komoot.io (named places), both other people's servers: on 2026-11-30
-Photon took 5 to 11 seconds to answer, and the list, which waited for both,
-showed nothing but "Pick on map" in the meantime.
+sources. The fields ask geo.admin.ch (towns, postcodes, addresses) and a
+search of named places: the site's own index (GET /api/places,
+docs/place-search.md), which answers in the shape of Photon's API, the
+service asked before. On 2026-11-30 Photon took 5 to 11 seconds to answer,
+and the list, which waited for both, showed nothing but "Pick on map" in the
+meantime.
 
 Here a test decides what each source answers, and when: late, never, with an
 error. The list shows what the other one found.
@@ -13,6 +15,7 @@ are from and whenever it answered: for "kunsthaus zurich", geo.admin.ch gives
 the addresses of every Rue de Zurich, and the museum was under them.
 """
 import json
+import re
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -40,6 +43,10 @@ SCHOOL = {
 ADDRESS_LINE = "Kunsthausweg 6 5000 Aarau"
 MUSEUM_LINE = "Kunsthaus Zürich, Zürich Heimplatz 1, 8001 Zürich"
 SEARCHING = "Still searching…"
+# The site's two questions about named places, which a test answers itself:
+# the places typed, and what is at a point of the map.
+PLACES_SEARCH = re.compile(r"/api/places\?")
+PLACES_AT = re.compile(r"/api/places/at\?")
 NOTHING = "Nothing found for these words Try a street, a town or a station."
 PICK = "Pick on map"
 
@@ -104,7 +111,7 @@ def _photon_found(asked):
 def _sources(page, geo_admin=_geo_admin_found, photon=_photon_found):
     return (
         Source(page, "https://api3.geo.admin.ch/**", geo_admin),
-        Source(page, "https://photon.komoot.io/api/**", photon),
+        Source(page, PLACES_SEARCH, photon),
     )
 
 

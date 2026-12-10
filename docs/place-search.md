@@ -2,13 +2,14 @@
 
 The address fields find hotels, shops, stations and venues by their name, and a click on the map
 says what is there. Both asked Photon's public server (photon.komoot.io), komoot's search on
-OpenStreetMap data. Since 8 December 2026 it answers in 13 to 45 seconds for hours on most days, and
-its usage policy now reserves it for occasional searches: anything else should run its own Photon.
+OpenStreetMap data, until December 2026: from 8 December it answered in 13 to 45 seconds for hours
+on most days, and its usage policy now reserves it for occasional searches: anything else should
+run its own Photon.
 
-[backend/places.py](../backend/places.py) is what the site is moving to: a small index of the same
-places, made from the same data, read by the app itself and asked over two routes of the API,
-below. **The pages don't use it yet**: this describes the index, how it is built, how it reaches the
-server, and why it is this and not Photon.
+The pages now ask the site itself: [backend/places.py](../backend/places.py) is a small index of
+the same places, made from the same data, read by the app and asked over two routes of the API,
+below. This describes the index, how it is built, how it reaches the server, what the pages ask of
+it, and why it is this and not Photon.
 
 ## The choice: simple and low-cost now, Photon for production
 
@@ -27,7 +28,7 @@ one. So:
   built for it is kept in [issue #125](https://github.com/jpweng/ride-sharing/issues/125): the
   image's build and measurement scripts (#123) and the Terraform change (#124, never applied).
   Because the index answers in the shape of Photon's API, the pages won't change for it: only the
-  address they ask.
+  address they ask (`PLACES_URL` and `PLACES_AT_URL` in `frontend/app.js`) and its parameters.
 
 What the index gives up against Photon:
 
@@ -115,6 +116,25 @@ drives: the address fields are there before anybody signs in. They only read the
 Errors: 422 for a parameter that is missing or out of its range; 503 `places_unavailable` where
 there is no index to read (a developer's machine, a server before its first one arrived, a file
 that isn't one). The pages then show no named places, as when Photon's server didn't answer.
+
+What the pages ask (`frontend/app.js`):
+
+- **An address field** (`searchNamedPlaces`): `GET /api/places` with the words typed, the middle of
+  the map and the page's language, next to geo.admin.ch's search of towns and addresses; the two
+  lists are merged ([address auto complete.md](../address%20auto%20complete.md)). An answer that
+  takes more than 8 s (`PLACE_SEARCH_LIMIT_MS`) counts as none.
+- **A click on the map** (`placesAt`): `GET /api/places/at` with the point and a radius that grows
+  as the map is zoomed out (40 to 300 m). An answer that takes more than 3 s
+  (`PICK_LOOKUP_LIMIT_MS`) counts as none: the card proposes the town
+  ([Passenger page](passenger-page.md)).
+
+What a visitor types for a named place, and the points they click, so reach no other service than
+the site (the privacy notice says so, `frontend/privacy.html`); geo.admin.ch still gets the typed
+words for towns and addresses, and Nominatim the point for the town's name when the map is zoomed
+out. Like any request, they are in the server's logs for 14 days.
+
+The [outside-services checks](outside-services.md) ask the index "bahnhof bern" every five minutes
+(`places`): a server without an index, or with a file it can't read, is told by an alarm.
 
 ## How the index reaches the server
 
