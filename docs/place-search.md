@@ -122,7 +122,8 @@ The index is data, not code: it isn't in the app's image. It is published as fil
 repository's `places-index` release, and each server fetches it at its deploys.
 
 1. On `main`, the *Places index* workflow builds the index, packs it
-   ([places/pack-index.sh](../places/pack-index.sh)) and uploads two files to the release:
+   ([places/pack-index.sh](../places/pack-index.sh)), has the app's image fetch and read what it
+   packed, and uploads two files to the release:
    `places-v1.db.zst`, the index compressed, and `places-v1.json`, which describes it (its SHA-256
    and size, its size unpacked, the places it holds, the date of their data). The number is the
    index's layout (`places.SCHEMA_VERSION`): code that reads another layout asks for other files.
