@@ -48,6 +48,7 @@
   "errors.photo_invalid": "Ce fichier n'est pas une photo utilisable.",
   "errors.photo_too_large": "Cette photo est trop volumineuse.",
   "errors.photos_unavailable": "Les photos ne peuvent pas être enregistrées pour le moment. Réessayez plus tard, s'il vous plaît.",
+  "errors.places_unavailable": "La recherche de lieux n'est pas disponible pour le moment. Réessayez plus tard, s'il vous plaît.",
   "errors.price_too_high": "Ce prix dépasse le maximum pour ce trajet.",
   "errors.price_too_low": "Ce prix est inférieur au minimum pour ce trajet.",
   "errors.profile_incomplete": "Terminez d'abord la création de votre compte, s'il vous plaît.",

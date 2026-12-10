@@ -48,6 +48,7 @@
   "errors.photo_invalid": "Questo file non è una foto utilizzabile.",
   "errors.photo_too_large": "Questa foto è troppo grande.",
   "errors.photos_unavailable": "Al momento non è possibile salvare le foto. Riprovi più tardi.",
+  "errors.places_unavailable": "La ricerca di luoghi non è disponibile al momento. Riprovi più tardi.",
   "errors.price_too_high": "Questo prezzo supera il massimo per questo viaggio.",
   "errors.price_too_low": "Questo prezzo è inferiore al minimo per questo viaggio.",
   "errors.profile_incomplete": "Completi prima la configurazione del suo account.",
