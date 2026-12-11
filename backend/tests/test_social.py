@@ -239,6 +239,44 @@ def test_the_answer_must_belong_to_a_sign_in_started_in_this_browser(client, goo
     assert google.posted is None  # the code was never sent to Google
 
 
+@pytest.mark.parametrize("changed", [
+    {"at": "soon"}, {"at": [1]}, {"at": None}, {"at": True}, {"at": 1.5},
+    {"state": 5}, {"state": ""}, {"state": ["s"]},
+    {"nonce": None}, {"nonce": 7},
+    {"verifier": None}, {"verifier": {"a": 1}},
+    {"provider": "apple"}, {"provider": ["google"]},
+    {"language": ["en"]}, {"app_challenge": {"x": 1}},
+])
+def test_a_cookie_the_visitor_made_up_is_refused_not_tripped_over(client, google, changed):
+    # The cookie isn't signed: anything can come back in it.
+    sent, _ = _start(client, "google")
+    name = next(n for n in client.cookies.keys() if n.endswith("oauth"))
+    values = {**social._unpack(client.cookies.get(name)), **changed}
+    if changed.get("state") == "":
+        sent = {**sent, "state": ""}
+    client.cookies.set(name, social._pack({k: v for k, v in values.items() if v is not None}))
+    r = _google_back(client, google, sent)
+    harmless = set(changed) <= {"language", "app_challenge"}  # read with care by the route; the sign-in goes on
+    assert _error(r) == (None if harmless else "social_failed")
+    assert (google.posted is None) is not harmless  # nothing was sent to Google for a made-up attempt
+    assert (_me(client) is None) is not harmless
+
+
+@pytest.mark.parametrize("cookie", ["", "not-base64!", "bm90IGpzb24", "WzEsMl0", "eyJhIjoxfQ"])
+def test_a_cookie_that_is_no_attempt_at_all(client, google, cookie):
+    sent, _ = _start(client, "google")
+    name = next(n for n in client.cookies.keys() if n.endswith("oauth"))
+    client.cookies.set(name, cookie)
+    assert _error(_google_back(client, google, sent)) == "social_failed"
+    assert google.posted is None and _me(client) is None
+
+
+def test_a_state_with_letters_outside_ascii_is_refused_too(client, google):
+    sent, _ = _start(client, "google")
+    assert _error(_google_back(client, google, sent, state="état-zürich-状態")) == "social_failed"
+    assert google.posted is None
+
+
 def test_an_attempt_expires_and_is_used_once(client, google, monkeypatch):
     sent, _ = _start(client, "google")
     real_time = time.time

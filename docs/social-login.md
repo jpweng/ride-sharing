@@ -84,3 +84,12 @@ The two `/auth/` addresses are outside `/api/` on purpose: Apple's answer is a f
 its own site, which the cross-site check on `/api/` would refuse. The `state` in the cookie is
 what protects them; that cookie is `SameSite=None` because a `Lax` one wouldn't come with Apple's
 form.
+
+What a request can put into that cookie is little, and checked first: the provider must be one
+the site offers, the language one of the four (else English), and the app's challenge 43
+characters of base64url. The rest is random, and the whole is JSON in base64url, so nothing typed
+into an address can change the cookie's name or attributes. The cookie isn't signed: only this
+site can set it in a browser (`__Host-`, `HttpOnly`), and a visitor who writes their own gains
+nothing, since the state, the nonce and the verifier in it are theirs to know. A cookie that isn't
+what `start` writes (a missing or mistyped value) is refused like an answer that matches no
+attempt: `social_failed`, and nothing is sent to the provider (`_attempt` in `backend/social.py`).

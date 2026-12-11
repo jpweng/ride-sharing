@@ -147,6 +147,30 @@ def _unpack(cookie: str | None) -> dict | None:
     return values if isinstance(values, dict) else None
 
 
+def _attempt(cookie: str | None, provider: str) -> dict | None:
+    """The attempt the cookie remembers, if it has what start() writes for
+    this provider. The cookie isn't signed: a visitor can send anything in
+    it, and gains nothing by it (the state, the nonce and the verifier are
+    theirs to know), but it must be refused, not trip the code that reads
+    it."""
+    remembered = _unpack(cookie)
+    if not remembered or remembered.get("provider") != provider:
+        return None
+    texts = ["state", "nonce"] + (["verifier"] if PROVIDERS[provider]["pkce"] else [])
+    if not all(isinstance(remembered.get(name), str) and remembered[name] for name in texts):
+        return None
+    at = remembered.get("at")
+    if not isinstance(at, int) or isinstance(at, bool):
+        return None
+    return remembered
+
+
+def _same(a: str, b: str) -> bool:
+    # As bytes: compare_digest refuses text with letters outside ASCII,
+    # which an address can carry.
+    return hmac.compare_digest(a.encode(), b.encode())
+
+
 def start(provider: str, language: str, base_url: str, app_challenge: str | None = None) -> tuple[str, str]:
     """(the provider's address to send the browser to, the value of the
     cookie that remembers this attempt in that browser). `app_challenge`:
@@ -293,7 +317,7 @@ def _claims(provider: str, id_token: str, nonce: str) -> dict:
         raise SocialError("social_failed", f"{provider}'s ID token doesn't check out: {e}") from e
     if claims["iss"] not in PROVIDERS[provider]["issuers"]:
         raise SocialError("social_failed", f"{provider}'s ID token comes from {claims['iss']!r}")
-    if not hmac.compare_digest(str(claims.get("nonce", "")), nonce):
+    if not _same(str(claims.get("nonce", "")), nonce):
         raise SocialError("social_failed", f"{provider}'s ID token isn't the answer to this sign-in")
     return claims
 
@@ -320,11 +344,11 @@ def identify(provider: str, code: str | None, state: str | None, cookie: str | N
     """The provider sent the browser back: (user, language). The caller
     starts the session (routes/social.py). Raises SocialError, or
     auth.AuthError for a banned account."""
-    remembered = _unpack(cookie)
+    remembered = _attempt(cookie, provider)
     if (
-        not remembered or remembered.get("provider") != provider
-        or not state or not hmac.compare_digest(str(remembered.get("state", "")), state)
-        or time.time() - int(remembered.get("at") or 0) > STATE_TTL_S
+        not remembered
+        or not state or not _same(remembered["state"], state)
+        or time.time() - remembered["at"] > STATE_TTL_S
     ):
         raise SocialError("social_failed", "the answer doesn't match a sign-in started in this browser")
     if not code:
