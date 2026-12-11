@@ -20,9 +20,11 @@ import fares
 import mailer
 import main
 import photos
+import places
 import social
 import transit
 import upstream
+from test_places import LINES
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -74,15 +76,15 @@ def test_the_statuses_that_are_a_failure_of_the_service(status, is_failure):
 
 def test_a_failing_status_is_recorded_and_raised_as_before(lines):
     with pytest.raises(requests.HTTPError):
-        with upstream.watched(upstream.PHOTON):
+        with upstream.watched(upstream.NOMINATIM):
             _response(503).raise_for_status()
-    assert lines() == ["upstream_failure service=photon source=traffic status=503"]
+    assert lines() == ["upstream_failure service=nominatim source=traffic status=503"]
 
 
 def test_an_answer_about_one_request_is_not_recorded(lines):
     for status in (400, 404):
         with pytest.raises(requests.HTTPError):
-            with upstream.watched(upstream.PHOTON):
+            with upstream.watched(upstream.NOMINATIM):
                 _response(status).raise_for_status()
     assert lines() == []
 
@@ -101,20 +103,20 @@ def test_a_service_that_cannot_be_reached_is_recorded(lines, error, word):
 
 def test_an_answer_that_cannot_be_read_is_recorded(lines):
     with pytest.raises(requests.exceptions.JSONDecodeError):
-        with upstream.watched(upstream.PHOTON):
+        with upstream.watched(upstream.NOMINATIM):
             _response(200, b"<html>Maintenance</html>").json()
     with pytest.raises(KeyError):
         with upstream.watched(upstream.OJP, unreadable=(KeyError,)):
             {}["Trip"]
     assert lines() == [
-        "upstream_failure service=photon source=traffic error=unreadable",
+        "upstream_failure service=nominatim source=traffic error=unreadable",
         "upstream_failure service=ojp source=traffic error=unreadable",
     ]
 
 
 def test_an_error_of_our_own_code_is_not_a_failure_of_the_service(lines):
     with pytest.raises(ZeroDivisionError):
-        with upstream.watched(upstream.PHOTON):
+        with upstream.watched(upstream.NOMINATIM):
             1 / 0
     assert lines() == []
 
@@ -124,14 +126,14 @@ def test_a_service_that_keeps_failing_gets_a_line_a_minute(lines, monkeypatch):
     monkeypatch.setattr(upstream.time, "monotonic", lambda: now[0])
     for _ in range(4):
         upstream.failed(upstream.TRANSIT, status=503)
-    upstream.failed(upstream.PHOTON, error="timeout")  # another service: its own line
+    upstream.failed(upstream.NOMINATIM, error="timeout")  # another service: its own line
     now[0] += upstream.LOG_EVERY_S
     upstream.failed(upstream.TRANSIT, status=502)
     now[0] += upstream.LOG_EVERY_S
     upstream.failed(upstream.TRANSIT, status=502)
     assert lines() == [
         "upstream_failure service=transport_opendata source=traffic status=503",
-        "upstream_failure service=photon source=traffic error=timeout",
+        "upstream_failure service=nominatim source=traffic error=timeout",
         "upstream_failure service=transport_opendata source=traffic status=502 more=3",
         "upstream_failure service=transport_opendata source=traffic status=502",
     ]
@@ -319,7 +321,7 @@ def test_a_check_that_fails_is_recorded_one_that_passes_is_not(lines):
 
     checks = [
         upstream.Check(upstream.UNPKG, down),
-        upstream.Check(upstream.PHOTON, lambda: None),
+        upstream.Check(upstream.NOMINATIM, lambda: None),
         upstream.Check(upstream.GEOADMIN, empty),
         upstream.Check(upstream.OSRM, _raises(requests.ConnectionError("refused"))),
     ]
@@ -340,10 +342,10 @@ def test_a_check_of_a_service_the_site_does_not_use_is_skipped(lines):
 def test_a_check_can_run_in_one_round_out_of_several():
     asked = []
     checks = [upstream.Check(upstream.OJP, lambda: asked.append("ojp"), every=3),
-              upstream.Check(upstream.PHOTON, lambda: asked.append("photon"))]
+              upstream.Check(upstream.NOMINATIM, lambda: asked.append("nominatim"))]
     for round_number in range(6):
         upstream.run_checks(round_number, checks)
-    assert asked.count("ojp") == 2 and asked.count("photon") == 6
+    assert asked.count("ojp") == 2 and asked.count("nominatim") == 6
 
 
 def test_the_price_service_is_checked_once_an_hour_and_only_with_a_key(monkeypatch):
@@ -373,7 +375,6 @@ class Services:
         "locations": b'{"stations": [{"id": "8507000"}]}',
         "connections": b'{"connections": [{}]}',
         "SearchServer": b'{"results": [{}]}',
-        "photon": b'{"features": [{}]}',
         "certs": b'{"keys": [{}]}',
         "auth/keys": b'{"keys": [{}]}',
         "route/v1": b'{"code": "Ok"}',
@@ -395,7 +396,9 @@ class Services:
 
 
 @pytest.fixture
-def everything_in_use(monkeypatch):
+def everything_in_use(monkeypatch, tmp_path):
+    places.build(LINES, str(tmp_path / "places.db"))
+    monkeypatch.setenv(places.DB_ENV, str(tmp_path / "places.db"))
     monkeypatch.setenv("OJP_API_KEY", "key")
     for name in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID",
                  "APPLE_PRIVATE_KEY"):
@@ -408,7 +411,7 @@ def test_every_check_passes_while_the_services_answer(lines, monkeypatch, everyt
     assert lines() == []
     hosts = {urlsplit(url).netloc for _, url, _ in services.asked}
     assert hosts == {
-        "transport.opendata.ch", "api.opentransportdata.swiss", "api3.geo.admin.ch", "photon.komoot.io",
+        "transport.opendata.ch", "api.opentransportdata.swiss", "api3.geo.admin.ch",
         "nominatim.openstreetmap.org", "tile.openstreetmap.org", "unpkg.com", "www.googleapis.com",
         "appleid.apple.com", "osrm:5000",
     }
@@ -424,7 +427,6 @@ def test_every_check_passes_while_the_services_answer(lines, monkeypatch, everyt
     ("ojp20", upstream.OJP),
     ("ojpfare", upstream.OJP),
     ("geo.admin.ch", upstream.GEOADMIN),
-    ("photon.komoot.io", upstream.PHOTON),
     ("nominatim", upstream.NOMINATIM),
     ("tile.openstreetmap.org", upstream.OSM_TILES),
     ("unpkg.com", upstream.UNPKG),
@@ -438,6 +440,24 @@ def test_each_check_tells_its_service_is_down_once(lines, monkeypatch, everythin
     # One line, by the check: the code it goes through doesn't record it too.
     assert lines() == [f"upstream_failure service={service} source=check status=503"]
     assert upstream._written[service][1] == 0
+
+
+def test_the_check_of_our_own_place_index_tells_it_is_missing_or_unreadable(lines, monkeypatch, tmp_path):
+    # Not an outside service: a file a deploy fetches (places_fetch.py).
+    check = [c for c in upstream.CHECKS if c.service == upstream.PLACES]
+    monkeypatch.setenv(places.DB_ENV, str(tmp_path / "places.db"))
+    assert upstream.run_checks(0, check) == [upstream.PLACES]
+    (tmp_path / "places.db").write_bytes(b"not an index" * 500)
+    upstream.forget()
+    assert upstream.run_checks(0, check) == [upstream.PLACES]
+    places.build(LINES, str(tmp_path / "built.db"))
+    (tmp_path / "built.db").replace(tmp_path / "places.db")
+    assert upstream.run_checks(0, check) == []
+    assert lines() == [
+        "upstream_failure service=places source=check error=unexpected",
+        "upstream_failure service=places source=check error=DatabaseError",
+    ]
+    places.forget()
 
 
 def test_a_check_asks_openstreetmap_saying_who_it_is(monkeypatch):
@@ -454,7 +474,8 @@ def test_the_checked_addresses_are_the_ones_the_pages_use():
     app_js = (ROOT / "frontend" / "app.js").read_text()
     index = (ROOT / "frontend" / "index.html").read_text()
     assert f'"{upstream.GEOADMIN_URL}"' in app_js
-    assert f'"{upstream.PHOTON_URL}"' in app_js
+    # Named places come from the site's own index (docs/place-search.md): no outside service.
+    assert "photon" not in app_js.lower() and 'const PLACES_URL = "/api/places";' in app_js
     assert upstream.NOMINATIM_STATUS_URL.rsplit("/", 1)[0] + "/reverse" in app_js
     assert "tile.openstreetmap.org/{z}/{x}/{y}.png" in app_js
     assert urlsplit(upstream.OSM_TILE_URL).hostname == "tile.openstreetmap.org"
@@ -492,7 +513,7 @@ def test_every_service_has_its_alarm():
     assert next(c.every for c in upstream.CHECKS if c.service == upstream.OJP) * upstream.CHECK_INTERVAL_S == 3600
     # The filter's phrase is the start of a failure's line.
     assert 'pattern = "\\"upstream_failure service=${each.key} source=\\""' in terraform
-    assert upstream_line(upstream.PHOTON).startswith("upstream_failure service=photon source=")
+    assert upstream_line(upstream.NOMINATIM).startswith("upstream_failure service=nominatim source=")
     # Five-minute periods for the five-minute checks.
     assert f"checked = {{ period = {upstream.CHECK_INTERVAL_S}," in terraform
 
@@ -513,7 +534,7 @@ def upstream_line(service: str) -> str:
 def test_each_round_of_checks_ends_with_a_line_whatever_it_found(caplog, monkeypatch):
     caplog.set_level(logging.INFO, logger="uvicorn.error")
     monkeypatch.setattr(upstream, "CHECKS", [
-        upstream.Check(upstream.PHOTON, lambda: None),
+        upstream.Check(upstream.NOMINATIM, lambda: None),
         upstream.Check(upstream.UNPKG, _raises(requests.ConnectionError("refused"))),
     ])
     upstream.run_round(7)

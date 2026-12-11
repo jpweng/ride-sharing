@@ -20,18 +20,21 @@ def test_a_click_proposes_a_place_instead_of_setting_the_point():
     assert "setPointCoords(role, place.lat, place.lon, place.label, place.kind)" in use
 
 
-def test_places_come_from_the_reverse_search_already_declared_in_the_privacy_page():
-    assert 'const PHOTON_REVERSE_URL = "https://photon.komoot.io/reverse";' in APP
+def test_places_come_from_the_sites_own_index_as_the_privacy_page_says():
+    assert 'const PLACES_AT_URL = "/api/places/at";' in APP and 'const PLACES_URL = "/api/places";' in APP
+    # No other server is told what is typed for a named place, or where the map was clicked.
+    assert "photon" not in APP.lower() and "komoot" not in APP.lower()
     privacy = (FRONTEND / "privacy.html").read_text()
-    # Each language says that the points clicked go to Photon.
-    assert len(re.findall(r"Photon (also receives|erhält zudem|reçoit aussi|riceve inoltre)", privacy)) == 4
+    assert "photon" not in privacy.lower() and "komoot" not in privacy.lower()
+    # Each language says that the places come from the site's own server, and no other.
+    assert len(re.findall(r"(our own server|unserem eigenen Server|notre propre serveur|dal nostro server), (which|der|qui|che)", privacy)) == 4
+    assert len(re.findall(r"(no other service is asked|kein\s+anderer Dienst angefragt|aucun autre service n'est interrogé|interrogato nessun altro servizio)", privacy)) == 4
 
 
-def test_photon_is_only_asked_in_a_language_it_answers_in():
-    # It refuses the others (Italian) with an error: no place would be found.
-    assert 'const photonLang = () => (["en", "de", "fr"].includes(I18N.lang()) ? I18N.lang() : "default");' in APP
-    assert "lang=${I18N.lang()}&bbox" not in APP
-    assert APP.count("lang=${photonLang()}") == 2
+def test_the_index_is_asked_in_the_pages_language():
+    # Italian too: Photon refused it. The country's name comes in that language.
+    assert APP.count("lang=${I18N.lang()}") == 3  # the two questions to the index, and geo.admin.ch
+    assert "radius=${reach.toFixed(0)}" in APP  # in metres
 
 
 def test_the_cards_buttons_act_once_the_click_is_over():

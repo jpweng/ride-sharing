@@ -8,7 +8,7 @@ instead, one line per failure:
 
 ```
 upstream_failure service=transport_opendata source=traffic status=503
-upstream_failure service=photon source=check error=timeout
+upstream_failure service=geoadmin source=check error=timeout
 upstream_failure service=ses source=traffic status=400 error=AccountSuspendedException more=4
 ```
 
@@ -68,12 +68,12 @@ Nothing of a visitor's is in these questions.
 | `transport_opendata` | the stations named "Bern", and one connection from Bern to Zürich HB | always |
 | `ojp` | the price of Lausanne to Genève: two requests, **once an hour** (the service is free of charge up to a number of requests a day, see [Train fares](train-fares.md)) | with `OJP_API_KEY` |
 | `geoadmin` | geo.admin.ch's address search for "Bern" | always |
-| `photon` | Photon's place search for "Bern" | always |
 | `nominatim` | Nominatim's status page | always |
 | `osm_tiles` | OpenStreetMap's map image of the whole world | always |
 | `unpkg` | the map library's file, without downloading it | always |
 | `google_sign_in`, `apple_sign_in` | the provider's signing keys | while the provider is offered |
 | `osrm` | a short route in Bern, from our own routing server ([Routing](routing.md)) | always |
+| `places` | "bahnhof bern", from our own index of named places ([Place search](place-search.md)): not an outside service, but a file each deploy fetches, without which the pages show no named places | always |
 
 The checks for the browser's services ask from the server, so they tell that a service is down,
 not that one visitor can't reach it. Amazon SES and S3 have no check: sending an email or storing

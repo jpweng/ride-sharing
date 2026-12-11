@@ -5,6 +5,7 @@ starts none: every search asks the roads and the timetable, and a place,
 the date, the hour and the minutes would each be one.
 """
 from browser_helpers import MUSTAIR, SCUOL, Search, day, open_ride_page, press_search, set_trip, transit_option
+from test_browser_place_search import PLACES_SEARCH
 
 DAY = day(10)
 
@@ -109,7 +110,7 @@ def test_without_a_destination_the_page_says_so_and_asks_nothing(page):
 
 def test_words_typed_without_choosing_a_place_are_not_searched(page):
     search = _search(page)
-    page.route("https://photon.komoot.io/api/**", lambda route: route.fulfill(content_type="application/json", body='{"features": []}'))
+    page.route(PLACES_SEARCH, lambda route: route.fulfill(content_type="application/json", body='{"features": []}'))
     page.route("https://api3.geo.admin.ch/**", lambda route: route.fulfill(content_type="application/json", body='{"results": []}'))
     open_ride_page(page)
     set_trip(page, SCUOL, MUSTAIR, when=f"{DAY}T10:00")

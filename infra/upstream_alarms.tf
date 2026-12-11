@@ -2,7 +2,7 @@
 # (docs/outside-services.md). The app logs one line per failure
 # (backend/upstream.py), e.g.
 #
-#   upstream_failure service=photon source=check status=503
+#   upstream_failure service=geoadmin source=check status=503
 #
 # For each service, a metric filter counts these lines in the app's log and
 # an alarm on that count emails alert_email, through the topic of the
@@ -20,13 +20,13 @@ locals {
     transport_opendata = "checked"
     ojp                = "hourly"
     geoadmin           = "checked"
-    photon             = "checked"
     nominatim          = "checked"
     osm_tiles          = "checked"
     unpkg              = "checked"
     google_sign_in     = "checked"
     apple_sign_in      = "checked"
     osrm               = "checked"
+    places             = "checked"
     ses                = "traffic"
     s3                 = "traffic"
   }

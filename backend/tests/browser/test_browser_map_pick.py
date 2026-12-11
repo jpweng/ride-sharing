@@ -1,9 +1,11 @@
 """
 A click on the map, when picking a place there, never waits for long. What is
-at the point clicked comes from two other people's servers: photon.komoot.io
-names the place, and nominatim.openstreetmap.org the town when Photon knows
-nothing there. On 2026-12-08 Photon took 13 to 45 seconds to answer, and the
-card on the map said "Loading…" for as long.
+at the point clicked comes from two lookups: the site's own index of places
+names the place (GET /api/places/at, docs/place-search.md; "photon" below,
+after the service asked before, whose answers it is shaped like), and
+nominatim.openstreetmap.org the town when the index knows nothing there. On
+2026-12-08 Photon took 13 to 45 seconds to answer, and the card on the map
+said "Loading…" for as long.
 
 Here a test decides what each of the two answers, and when. A lookup that
 doesn't answer in time counts as having found nothing: the card proposes the
@@ -12,7 +14,7 @@ town, or the point's coordinates.
 import re
 
 from browser_helpers import open_ride_page
-from test_browser_place_search import Source
+from test_browser_place_search import PLACES_AT, Source
 
 # Answers shaped like the two services', for a point in Bern.
 RESTAURANT = {
@@ -29,7 +31,7 @@ LONGEST_WAIT_MS = 5000
 
 def _lookups(page, photon=lambda asked: {"features": [RESTAURANT]}, nominatim=lambda asked: TOWN):
     return (
-        Source(page, "https://photon.komoot.io/reverse**", photon),
+        Source(page, PLACES_AT, photon),
         Source(page, "https://nominatim.openstreetmap.org/reverse**", nominatim),
     )
 

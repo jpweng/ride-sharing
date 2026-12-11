@@ -54,7 +54,9 @@ reasons behind them.
   [OpenStreetMap](https://www.openstreetmap.org/copyright) extract, refreshed monthly (see
   [Routing](docs/routing.md)); falls back to straight lines (haversine) if unreachable
 - Public transport: [transport.opendata.ch](https://transport.opendata.ch) (all Swiss operators)
-- Address search: [geo.admin.ch Search API](https://api3.geo.admin.ch) (Swiss addresses/places)
+- Address search: [geo.admin.ch Search API](https://api3.geo.admin.ch) (Swiss addresses/places);
+  hotels, shops, stations and other named places from our own index of
+  [OpenStreetMap](https://www.openstreetmap.org/copyright)'s places (see [Place search](docs/place-search.md))
 - Sign-in: a one-time link sent by email (Amazon SES), or the code in the same email, server-side sessions in an HttpOnly cookie; see [Sign-in and accounts](docs/sign-in.md). Optionally also Google and Apple, see [Sign-in with Google or Apple](docs/social-login.md)
 - Languages: German, French, Italian and English, see [Translations](docs/translations.md)
 
@@ -119,8 +121,8 @@ Add a dependency with `uv add <pkg>` (or `uv add --dev <pkg>` for dev-only tools
 - [Deploying to AWS](docs/deploying-to-aws.md): the server, Terraform, CI deploys, domain, emails,
   operations
 - [Routing](docs/routing.md): our own OSRM server and its monthly data
-- [Place search](docs/place-search.md): our own index of named places, its two API routes and how
-  it reaches the server; not used by the pages yet; why not Photon for now
+- [Place search](docs/place-search.md): our own index of named places, its two API routes, how it
+  reaches the server and what the pages ask of it; why not Photon for now
 - [Outside services](docs/outside-services.md): the services the site depends on, how a failure of
   one is logged, and the checks that ask them every five minutes
 - [Manual test procedure](docs/manual-test.md): every feature tested by hand, step by step, with
